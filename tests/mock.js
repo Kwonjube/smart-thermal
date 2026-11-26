@@ -3,9 +3,9 @@
 // the same one built into preview.html and demo.html.
 const http = require('http'), url = require('url');
 const SRC = require('path').join(__dirname, '..', 'SmartThermal') + '/';
-const { assemble, version } = require(SRC + 'tools/build_pages.js');
+const { assemble, version, features } = require(SRC + 'tools/build_pages.js');
 const { createUnit } = require(SRC + 'tools/fakeunit.js');
-const unit = createUnit({ testHooks: true, version: version(), hostname: 'print',
+const unit = createUnit({ testHooks: true, version: version(), hostname: 'print', features: features().map(f => f.name),
   home: { host: 'print.justifiedsystems.com.au', url: 'https://print.justifiedsystems.com.au/p/k7f3q9/', ownerCode: 'R8XK2M', mac: '24:6F:28:AA:BB:CC' } });
 
 function multipart(buf, ct) {

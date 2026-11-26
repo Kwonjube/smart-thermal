@@ -20,6 +20,7 @@ node_modules/
 
 # ---- Test leftovers ----
 tests/out/
+tests/emulator/out/
 tests/**/*.log
 tests/host/build/
 tests/relayhost/host_relay
@@ -49,3 +50,9 @@ tests/sched_test.exe
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Update signing key (v0.27.0-s3), should one be copied here
+update-signing-key*
+
+# Old sketch files moved aside by tools/make_pro.js --clean (0.27.0-s4)
+SmartThermal-old-files/

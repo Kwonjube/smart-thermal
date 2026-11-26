@@ -45,7 +45,7 @@ Requirements on the hosting:
 - WebSockets on (Cloudflare default).
 - **Responses under `/p/*` carry these headers** (the printer page needs
   scripts, so not the main site's strict CSP). Suggested:
-  `Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+  `Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
   plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
   `Cache-Control: no-store` (unless the printer's answer says otherwise).
   The `/p/<code>/` page itself is HTML from the printer; pass its

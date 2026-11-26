@@ -8,6 +8,8 @@ set -e
 cd "$(dirname "$0")"
 AJ="${ARDUINOJSON:-$HOME/Arduino/libraries/ArduinoJson/src}"
 rm -rf build && mkdir build
-for f in Items.cpp Items.h Scheduler.cpp Scheduler.h SchedRule.h Config.h; do cp "../../SmartThermal/$f" build/; done
+for f in items/Items.cpp items/Items.h items/Scheduler.cpp items/Scheduler.h items/SchedRule.h core/Config.h; do cp "../../SmartThermal/src/$f" build/; done
+# Flat here: "../core/Log.h" becomes "Log.h", so the PC shims in this folder are used.
+sed -i 's|#include "[./a-z]*/\([A-Za-z]*\.h\)"|#include "\1"|' build/*
 g++ -std=gnu++17 -O1 -DARDUINOJSON_ENABLE_ARDUINO_STRING=1 -I. -Ibuild -I"$AJ" -o build/host_test host_test.cpp build/Items.cpp build/Scheduler.cpp
 ./build/host_test

@@ -1,0 +1,21 @@
+# SmartThermal Pro partition table (v0.26.3). ESP32-S3, 8 MB flash.
+# tools/make_pro.js copies this into SmartThermalPro/partitions.csv, where
+# the Arduino IDE uses it automatically (the Partition Scheme menu is then
+# ignored).
+#
+# Two app slots of 1.875 MB each, so an update can be written to the spare
+# slot and checked before the unit switches to it (signed updates, coming
+# in a later stage). 4.125 MB of LittleFS: drafts, saved and scheduled
+# prints, history, the log, and later the fonts, templates and the OCR
+# reader (about 3.1 MB).
+#
+# DRAFT: the layout may still change before Pro is released. Once units
+# take updates over the air it is fixed for good: an update cannot change
+# the partition table.
+# Name,   Type, SubType,  Offset,   Size,     Flags
+nvs,      data, nvs,      0x9000,   0x5000,
+otadata,  data, ota,      0xe000,   0x2000,
+app0,     app,  ota_0,    0x10000,  0x1E0000,
+app1,     app,  ota_1,    0x1F0000, 0x1E0000,
+spiffs,   data, spiffs,   0x3D0000, 0x420000,
+coredump, data, coredump, 0x7F0000, 0x10000,

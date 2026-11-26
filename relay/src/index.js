@@ -43,7 +43,10 @@ const SEC_COMMON = {
   'x-frame-options': 'DENY',
 };
 // Printer pages (need the printer's scripts). Spec section 2.
-const PRINTER_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+// 'wasm-unsafe-eval' (relay 0.27): lets the page compile WebAssembly, which the
+// SmartThermal Pro text reader (OCR) needs. It allows WebAssembly only; JavaScript
+// eval and new Function stay blocked. Pages that don't use WebAssembly are unaffected.
+const PRINTER_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 // Pages the relay renders itself (ask page, owner page, admin): no scripts at all.
 const OWN_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 

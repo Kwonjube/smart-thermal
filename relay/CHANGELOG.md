@@ -2,6 +2,51 @@
 
 Newest first. The relay is one file, `src/index.js`; deploy with `npx wrangler deploy`.
 
+## Print relay 0.27: WebAssembly allowed on printer pages (for SmartThermal Pro OCR)
+
+SmartThermal Pro (an ESP32-S3 unit with 8 MB of memory) will read text from screenshots
+in the browser with Tesseract, served from the printer itself. Tesseract runs as
+WebAssembly, which the printer-page policy blocked.
+
+### Change (src/index.js, PRINTER_CSP)
+- `script-src 'self' 'unsafe-inline'` becomes `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'`.
+- Nothing else changes: no new paths, no protocol change, no storage change. The relay's
+  own pages (ask, owner, admin) keep `OWN_CSP`, which allows no scripts at all.
+
+### Why it is safe
+- `'wasm-unsafe-eval'` allows compiling WebAssembly only. JavaScript `eval` and
+  `new Function` stay blocked (tested below).
+- The policy already allows inline script (`'unsafe-inline'`), which is far more powerful;
+  WebAssembly runs in the same sandbox and can reach nothing a page script cannot.
+- Pages that don't use WebAssembly (every printer before Pro) behave exactly as before.
+- Supported by Chrome/Edge, Firefox and Safari 16+ (iOS 16+). Older browsers ignore the
+  keyword; there, OCR simply won't start, and everything else works.
+
+### Test (Chromium 153, local server sending the old and the new policy)
+- Old policy: WebAssembly in the page blocked; in a same-origin worker blocked; eval and
+  new Function blocked.
+- New policy: WebAssembly in the page and in a same-origin worker allowed; eval and
+  new Function still blocked.
+- Not yet run under `wrangler dev`.
+
+### Deploy
+`npx wrangler deploy`. As with every deploy, connected printers drop and reconnect within
+seconds. Not needed until the Pro text reader ships; it can go out with that release.
+
+## Print relay 0.26: knock details, owner page link and Turn off
+
+(Entry added 8 Nov: 0.26 was committed on 26 Oct without its changelog entry. Summary
+from docs/HANDOVER.md.)
+- The `device-request` notice adds `dev` (device type from the user agent, e.g.
+  "iPhone, Safari", stored in the new `devices.kind` column) and `loc` (Cloudflare city,
+  region and country). Known limit: iPadOS reports itself as a Mac.
+- The ask page shows an "Information collected" note.
+- Owner page `/p/<code>-a`: device type on each row; the printer link and its QR code
+  (`/p/<code>/api/qr.svg`; only this page allows `img-src 'self' data:`); **Turn off online
+  printing** with a confirm page and a one-time form token. It sends
+  `{"t":"owner","a":"off"}`, sets `paused = 1` and is logged. If the printer is offline it
+  says so instead.
+
 ## Print relay 0.24: activity log flood guard
 
 From the website review: anyone with a printer link could add one log line per failed

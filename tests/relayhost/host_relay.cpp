@@ -3,9 +3,9 @@
 // unit's own web server. Plain TCP stands in for TLS.
 //   ./host_relay <relay-port> <unit-port> <seconds> [statefile]
 #include "Arduino.h"
-#include "../../SmartThermal/RelaySession.h"
-#include "../../SmartThermal/OnlineKey.h"
-#include "../../SmartThermal/B64.h"
+#include "../../SmartThermal/src/online/RelaySession.h"
+#include "../../SmartThermal/src/online/OnlineKey.h"
+#include "../../SmartThermal/src/core/B64.h"
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>

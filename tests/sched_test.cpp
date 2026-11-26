@@ -1,4 +1,4 @@
-#include "../SmartThermal/SchedRule.h"
+#include "../SmartThermal/src/items/SchedRule.h"
 #include <stdio.h>
 #include <stdlib.h>
 static int fails = 0;

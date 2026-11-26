@@ -15,7 +15,8 @@ computer on the Wi-Fi, with no app and no account.
   used from anywhere, without router setup. Each printer is approved by the relay's owner,
   and per-device approval is available.
 - **Setup from paper.** A new unit prints a slip with a QR code to its own setup hotspot.
-- **Party kiosk.** A full-screen page for events.
+- **Party kiosk (optional).** A full-screen page for events; off by default, switched on by
+  moving one folder (`SmartThermal/feature-ignore/README.md`).
 
 [![The Smart Thermal page on a phone: Basic, Advanced, and a list on the virtual paper. Click to open the live demo.](docs/images/demo.png)](https://justifiedsystems.com.au/lab/smart-thermal/demo/)
 
@@ -27,7 +28,7 @@ is needed.
 
 | Folder | What | Goes where |
 |---|---|---|
-| `SmartThermal/` | The Arduino sketch: firmware and the web page (`WebUI*.h`) | Flashed to the ESP32 |
+| `SmartThermal/` | The Arduino sketch: firmware and the web page, in `src/` (map: `SmartThermal/README.md`); optional features in `src/features/` (built) and `feature-ignore/` (not built) | Flashed to the ESP32 |
 | `SmartThermal/tools/` | `build_pages.js` builds `dist/preview.html` and `dist/demo.html` from the page source; `fakeunit.js` is the pretend printer | Your PC only (Arduino ignores it) |
 | `relay/` | The Cloudflare Worker for online printing | Cloudflare (`npx wrangler deploy`) |
 | `tests/` | Page tests (headless Chrome), PC harnesses for the scheduler and the relay link | Your PC only |
@@ -43,10 +44,11 @@ is needed.
 
 ## Build and flash
 
-1. Install the Arduino IDE 2 with the **esp32** boards package (3.3.x), and the libraries
+1. Install the Arduino IDE 2 with the **esp32** boards package (4.x; 3.3.x also works), and the libraries
    **ArduinoJson** (7.x) and **Ethernet** (2.x).
 2. Open `SmartThermal/SmartThermal.ino`.
-3. Board: **ESP32 Dev Module**. Partition scheme: **Huge APP (3MB No OTA/1MB SPIFFS)**. The
+3. Board: **ESP32 Dev Module**. Partition scheme: **Huge APP (3MB No OTA/1MB SPIFFS)**
+   (every Tools setting, for both units: `docs/ARDUINO-SETTINGS.md`). The
    firmware is about 1.6 MB, which does not fit the default scheme. If a `partitions.csv` is in
    the sketch folder, the IDE uses it instead.
 4. Leave **Erase All Flash Before Sketch Upload** disabled. Settings, saved lists and the unit's

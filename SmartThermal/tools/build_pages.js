@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // build_pages.js - builds two stand-alone pages from the SAME page source the
-// printer serves (the R"HTML(...)HTML" blocks in WebUI*.h). Nothing here is a
+// printer serves (the R"HTML(...)HTML" blocks in src/web/page/ and src/features/). Nothing here is a
 // second copy of the interface: change the page, run this, and both follow.
 //
 //   preview.html  The page as it will look after flashing. Opens from a
 //                 double-click (no server). "Home" / "Online" switch at the
-//                 top shows it as the owner at home or a visitor online.
+//                 top shows it as the owner at home or a visitor online;
+//                 "Pro unit" shows it as served by a SmartThermal Pro.
 //   demo.html     The public demo: always the visitor's (online) view, so
 //                 Settings, owner code and online controls are absent.
 //
@@ -24,14 +25,48 @@ function raw(file, name) {
   if (!m) throw new Error(`${name} not found in ${file}`);
   return m[1];
 }
+// The optional features built in: every folder in src/features/ (Feature.h).
+// Each one's name, and its page part - the PROGMEM block its page() returns.
+// With extra names (build_pages.js --with kiosk), those folders are taken
+// from feature-ignore/ as well, to review a feature before moving it in.
+function features(extra) {
+  const out = [];
+  const scan = dir => {
+    const abs = path.join(SRC, dir);
+    if (!fs.existsSync(abs)) return [];
+    return fs.readdirSync(abs).filter(f => fs.statSync(path.join(abs, f)).isDirectory()).map(f => dir + '/' + f);
+  };
+  const dirs = scan('src/features').concat(scan('feature-ignore').filter(d => (extra || []).includes(path.basename(d))));
+  for (const dir of dirs) {
+    const files = fs.readdirSync(path.join(SRC, dir));
+    let name = null, block = null;
+    for (const f of files.filter(f => f.endsWith('.cpp'))) {
+      const s = fs.readFileSync(path.join(SRC, dir, f), 'utf8');
+      const n = s.match(/:\s*Feature\("([^"]+)"\)/); if (n) name = n[1];
+      const b = s.match(/page\(\)\s*const\s*override\s*\{\s*return\s+(\w+);/); if (b) block = b[1];
+    }
+    if (!name) continue;                                   // e.g. a README-only folder
+    let page = '';
+    if (block) {
+      const h = files.find(f => f.endsWith('.h') && fs.readFileSync(path.join(SRC, dir, f), 'utf8').includes(block + '[] PROGMEM'));
+      if (!h) throw new Error(`${dir}: page block ${block} not found`);
+      page = raw(dir + '/' + h, block);
+    }
+    out.push({ name, page });
+  }
+  return out;
+}
 // Same blocks, same order, as WebApi::handleIndex() sends them.
-function assemble() {
-  return raw('WebUI.h', 'WEB_UI_HEAD') + raw('WebUITemplate.h', 'WEB_UI_TEMPLATE')
-    + raw('WebUITheme.h', 'WEB_UI_THEME') + raw('WebUIFuture.h', 'WEB_UI_FUTURE')
-    + raw('WebUIImage.h', 'WEB_UI_IMAGE') + raw('WebUI.h', 'WEB_UI_TAIL');
+function assemble(extra) {
+  const P = 'src/web/page/';
+  return raw(P + 'WebUI.h', 'WEB_UI_HEAD') + raw(P + 'WebUITemplate.h', 'WEB_UI_TEMPLATE')
+    + raw(P + 'WebUIFuture.h', 'WEB_UI_FUTURE') + raw(P + 'WebUIImage.h', 'WEB_UI_IMAGE')
+    + raw(P + 'WebUIPro.h', 'WEB_UI_PRO')
+    + features(extra).map(f => f.page).join('')
+    + raw(P + 'WebUI.h', 'WEB_UI_TAIL');
 }
 function version() {
-  const m = fs.readFileSync(path.join(SRC, 'Config.h'), 'utf8').match(/FIRMWARE_VERSION\s+"([^"]+)"/);
+  const m = fs.readFileSync(path.join(SRC, 'src/core/Config.h'), 'utf8').match(/FIRMWARE_VERSION\s+"([^"]+)"/);
   return m ? m[1] : '0.0.0';
 }
 
@@ -46,14 +81,20 @@ ${fs.readFileSync(path.join(__dirname, 'fakeunit.js'), 'utf8')}
   let online = CFG.demo;
   if (!CFG.demo) { try { online = new URLSearchParams(location.search).get('view') === 'online'; } catch (e) {} }
   window.SHOW_AS_ONLINE = online;
+  // "Pro unit" switch (v0.26.3): the pretend printer reports itself as a
+  // SmartThermal Pro, so Pro-only parts of the page can be reviewed.
+  let pro = false;
+  if (!CFG.demo) { try { pro = new URLSearchParams(location.search).get('pro') === '1'; } catch (e) {} }
   // QR codes are drawn by the printer; here a stand-in square says so.
   window.qrSrc = t => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'
     + '<rect width="40" height="40" fill="#fff"/><rect x="3" y="3" width="10" height="10" fill="#000"/><rect x="27" y="3" width="10" height="10" fill="#000"/>'
     + '<rect x="3" y="27" width="10" height="10" fill="#000"/><text x="20" y="24" font-size="6" text-anchor="middle" font-family="sans-serif">QR</text></svg>');
   const papers = [];
-  const unit = FakeUnit.createUnit({ version: CFG.version, hostname: 'print', remote: online, demo: CFG.demo, home: CFG.home, rasterz: !CFG.demo,
+  const unit = FakeUnit.createUnit({ version: CFG.version, hostname: 'print', remote: online, demo: CFG.demo, home: CFG.home, rasterz: !CFG.demo, pro,
+    features: CFG.features,
     onPrint: (p) => { papers.push(p); window.dispatchEvent(new Event('fake-print')); } });
   window.__fakeUnit = unit;
+  if (pro) setInterval(() => unit.tick(), 400);     // the pretend printer works by itself
 
   const real = window.fetch ? window.fetch.bind(window) : null;
   window.fetch = async (input, init) => {
@@ -64,15 +105,15 @@ ${fs.readFileSync(path.join(__dirname, 'fakeunit.js'), 'utf8')}
     if (u.host !== 'unit.local') return new Response('{"error":"offline preview"}', { status: 503 });
     const headers = {};
     try { new Headers(init.headers || {}).forEach((v, k) => { headers[k] = v; }); } catch (e) {}
-    let text = null, file = null;
+    let text = null, file = null, fileName = '';
     const b = init.body;
     if (typeof b === 'string') text = b;
-    else if (b instanceof FormData) { for (const [, v] of b) if (v instanceof Blob) { file = new Uint8Array(await v.arrayBuffer()); break; } }
+    else if (b instanceof FormData) { for (const [, v] of b) if (v instanceof Blob) { file = new Uint8Array(await v.arrayBuffer()); fileName = v.name || ''; break; } }
     else if (b instanceof Blob) file = new Uint8Array(await b.arrayBuffer());
     else if (b instanceof ArrayBuffer || ArrayBuffer.isView(b)) file = new Uint8Array(b.buffer || b);
     const query = {}; u.searchParams.forEach((v, k) => { query[k] = v; });
     await new Promise(r => setTimeout(r, 120 + (file ? Math.min(800, file.length / 200) : 0)));   // feels like a real unit
-    const r = unit.handle({ method: (init.method || 'GET').toUpperCase(), path: u.pathname, query, headers, text, file });
+    const r = unit.handle({ method: (init.method || 'GET').toUpperCase(), path: u.pathname, query, headers, text, file, fileName });
     if (r.bytes) return new Response(new Blob([r.bytes], { type: r.type }), { status: r.status });
     return new Response(JSON.stringify(r.json), { status: r.status, headers: { 'Content-Type': 'application/json' } });
   };
@@ -110,11 +151,19 @@ ${fs.readFileSync(path.join(__dirname, 'fakeunit.js'), 'utf8')}
     const bar = document.createElement('div'); bar.id = 'pvBar';
     if (CFG.demo) bar.innerHTML = '<b>Demo</b><span>A pretend printer: nothing is printed. Your printouts appear on the paper (bottom right).</span>';
     else bar.innerHTML = '<b>Preview ' + CFG.version + '</b>'
-      + '<a href="?view=home" class="' + (online ? '' : 'on') + '">Home view</a>'
-      + '<a href="?view=online" class="' + (online ? 'on' : '') + '">Online view</a>'
+      + '<a href="?view=home' + (pro ? '&pro=1' : '') + '" class="' + (online ? '' : 'on') + '">Home view</a>'
+      + '<a href="?view=online' + (pro ? '&pro=1' : '') + '" class="' + (online ? 'on' : '') + '">Online view</a>'
+      + '<a href="?view=' + (online ? 'online' : 'home') + (pro ? '' : '&pro=1') + '" class="' + (pro ? 'on' : '') + '">Pro unit</a>'
+      + (pro ? '<a href="#" data-paper="1">Paper out</a><a href="#" data-names="1">Names required</a>' : '')
       + '<span>Nothing is sent to the printer.</span>';
     // The bar's own links must work, so they are not "leave the page" links.
-    bar.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) { e.stopPropagation(); location.search = a.getAttribute('href'); e.preventDefault(); } }, true);
+    bar.addEventListener('click', (e) => { const a = e.target.closest('a'); if (!a) return;
+      e.stopPropagation(); e.preventDefault();
+      // "Paper out" (Pro): the pretend printer runs out of paper until clicked again.
+      if (a.dataset.paper) { unit.setPaperOut(!unit.paperOut); a.classList.toggle('on', unit.paperOut); return; }
+      // "Names required" (Pro): as if Settings had "Visitors must enter a name" ticked.
+      if (a.dataset.names) { unit.setAskName(!unit.askName); a.classList.toggle('on', unit.askName); return; }
+      location.search = a.getAttribute('href'); }, true);
     document.body.prepend(bar);
 
     const tray = document.createElement('div'); tray.id = 'pvTray';
@@ -132,6 +181,9 @@ ${fs.readFileSync(path.join(__dirname, 'fakeunit.js'), 'utf8')}
       piece.appendChild(node);
       if (cut) { piece.appendChild(Object.assign(document.createElement('div'), { className: 'pvCut' })); piece = null; }
     };
+    // An online visitor's name, small at the bottom right (Pro, v0.27.0-s3).
+    const fromLine = (name) => { const d = document.createElement('div'); d.className = 'pvText';
+      d.textContent = 'from ' + name; d.style.fontSize = '2.29cqw'; d.style.textAlign = 'right'; return d; };
     const show = (p) => {
       if (p.kind === 'raster' && p.data && p.width) {
         const c = document.createElement('canvas'); c.width = p.width; c.height = p.rows;
@@ -142,7 +194,8 @@ ${fs.readFileSync(path.join(__dirname, 'fakeunit.js'), 'utf8')}
         }
         g.putImageData(img, 0, 0);
         c.style.width = (100 * p.width / 576) + '%';            // narrower prints sit at the left, as on paper
-        add(c, p.cut);
+        add(c, !p.from && p.cut);
+        if (p.from) add(fromLine(p.from), p.cut);
       } else {
         const j = p.job || {};
         if (!j.text) { add(Object.assign(document.createElement('div'), { className: 'pvFeed' }), true); return; }
@@ -150,7 +203,8 @@ ${fs.readFileSync(path.join(__dirname, 'fakeunit.js'), 'utf8')}
         const scale = +j.size || 1, fontB = j.font === 1 || j.font === 'B';
         t.style.fontSize = (scale * (fontB ? 2.29 : 3.05)) + 'cqw';  // 48 (A) or 64 (B) characters across
         t.style.textAlign = j.align === 'center' ? 'center' : j.align === 'right' ? 'right' : 'left';
-        add(t, j.cut !== false);
+        add(t, !p.from && j.cut !== false);
+        if (p.from) add(fromLine(p.from), j.cut !== false);
       }
     };
     window.addEventListener('fake-print', () => {
@@ -173,7 +227,8 @@ const HOME_SAMPLE = { host: 'print.example.com', url: 'https://print.example.com
 const NOT_IN_DEMO = [/justifiedsystems/i, /example\.com/i, /R8XK2M/, /k7f3q9/, /\/api\/online/, /\/api\/settings"/, /owner code/i];
 
 function build(cfg) {
-  let page = assemble();
+  cfg = Object.assign({ features: features(cfg.with).map(f => f.name) }, cfg);
+  let page = assemble(cfg.with);
   if (cfg.demo) {
     // Settings, online-printing set-up and kiosk set-up are marked home-only
     // in the page source and left out of the demo entirely.
@@ -193,12 +248,15 @@ function build(cfg) {
 }
 
 if (require.main === module) {
-  const outDir = path.resolve(process.argv[2] || path.join(__dirname, '..', '..', 'dist'));
+  // node build_pages.js [outDir] [--with kiosk,...]
+  const args = process.argv.slice(2), wi = args.indexOf('--with');
+  const extra = wi >= 0 ? (args.splice(wi, 2)[1] || '').split(',').filter(Boolean) : [];
+  const outDir = path.resolve(args[0] || path.join(__dirname, '..', '..', 'dist'));
   fs.mkdirSync(outDir, { recursive: true });
   const v = version();
-  fs.writeFileSync(path.join(outDir, 'preview.html'), build({ version: v, demo: false }));
-  fs.writeFileSync(path.join(outDir, 'demo.html'), build({ version: v, demo: true }));
+  fs.writeFileSync(path.join(outDir, 'preview.html'), build({ version: v, demo: false, with: extra }));
+  fs.writeFileSync(path.join(outDir, 'demo.html'), build({ version: v, demo: true, with: extra }));
   console.log(`built preview.html and demo.html (firmware ${v}) in ${outDir}`);
 }
 
-module.exports = { assemble, version, build };
+module.exports = { assemble, version, build, features };

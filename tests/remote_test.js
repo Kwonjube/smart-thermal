@@ -15,6 +15,8 @@ const MOCK = 'http://localhost:8765';
   const p = await br.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (/Content Security Policy|Refused to/i.test(m.text())) errs.push('CSP: ' + m.text().slice(0, 160)); }); p.on('dialog', d => d.accept());
   await p.setViewport({ width: 390, height: 820, deviceScaleFactor: 2 });
+  // A device already in use (v0.24 levels): opens on Expert, as these checks expect.
+  await p.goto(BASE); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('prefs', '{}'); });
   const t0 = Date.now(); await p.goto(BASE); await sleep(1500);
   check('page loads through the website', await p.evaluate(() => window.REMOTE === true && window.BASE.length === 9), (Date.now() - t0) + ' ms');
   check('status reached the unit (green light)', await p.$eval('#dot', e => e.className.includes('green')));
@@ -46,10 +48,12 @@ const MOCK = 'http://localhost:8765';
   await p.$eval('#tsave', e => e.click()); await sleep(800);
   await p.$eval('#tdraft', e => e.click()); await sleep(800);
   await p.$eval('#text', e => { e.value = 'Big list\nOnly this now'; e.dispatchEvent(new Event('input', { bubbles: true })); });
-  await sleep(2200);
+  await sleep(300);
+  await p.$eval('#tdraft', e => e.click());        // drafts update when asked (v0.24), not by themselves
+  await sleep(1500);
   st = await (await fetch(MOCK + '/__state')).json();
   check('saved + draft stored via website', st.items.s.length === 1 && st.items.d.length === 1);
-  check('draft autosaves via website', st.items.d[0].src.text === 'Big list\nOnly this now', st.items.d[0].rev + ' revs');
+  check('draft updates via website', st.items.d[0].src.text === 'Big list\nOnly this now', st.items.d[0].rev + ' revs');
   // Local-only refused through the relay, even if asked directly
   const r1 = await p.evaluate(async () => (await fetch('/api/settings', { method: 'POST', body: '{}' })).status);
   const r2 = await p.evaluate(async () => (await fetch('/log')).status);

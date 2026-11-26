@@ -2,8 +2,10 @@
 # automatically because it sits in the sketch folder; the Partition Scheme
 # menu is then ignored.
 #
-# 4 MB flash: 1.75 MB for the firmware (it uses ~1.2 MB), 2.125 MB for
-# files - job history and the text reader (~1.9 MB). No OTA.
+# 4 MB flash: 1.75 MB for the firmware (0.26.2 uses about 1.63 MB) and
+# 2.125 MB of LittleFS for drafts, saved and scheduled prints, history and
+# the log. No OTA. The Pro unit (8 MB) uses tools/pro-partitions.csv instead,
+# copied in by tools/make_pro.js.
 # Name,   Type, SubType,  Offset,   Size,     Flags
 nvs,      data, nvs,      0x9000,   0x5000,
 otadata,  data, ota,      0xe000,   0x2000,

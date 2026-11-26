@@ -8,7 +8,7 @@ const SHOW = {   // element -> first level that shows it (home view)
   text: 1, print: 1, dot: 1, lvBtn: 1,
   size: 2, align: 2, cut: 2, wwrap: 2, tsave: 2, jobsBox: 2, sub: 2, drawer: 2,
   tstyle: 3, futbox: 3, ifile: 0, drop: 3, tdraft: 3, tsched: 3, feedcut: 3, iwidth: 3,
-  ibright: 4, iinv: 4, paper: 0, save: 4 };
+  ibright: 4, paper: 0, save: 4 };
 (async () => {
   const b = await puppeteer.launch({ executablePath: require('./chrome'), args: ['--no-sandbox'] });
   const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
