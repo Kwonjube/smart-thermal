@@ -779,7 +779,7 @@ static const char WEB_UI_TAIL[] PROGMEM = R"HTML(
         <button class="ghost" id="stClear" style="flex:0 0 auto">Clear storage</button>
         <button class="ghost" id="stReset" style="flex:0 0 auto;color:var(--bad);border-color:var(--bad)">Factory reset</button>
       </div>
-      <div class="meta" style="margin-top:8px">Clear storage removes drafts, saved and scheduled prints,
+      <div class="meta" style="margin-top:8px">Clear storage removes drafts, templates, saved and scheduled prints,
         print history and the saved log. Settings stay. Factory reset erases everything, including Wi-Fi
         and the online link, and starts setup again; online, it joins as a new device that needs approving.</div>
     </details>
@@ -975,7 +975,7 @@ static const char WEB_UI_TAIL[] PROGMEM = R"HTML(
     if (window.REMOTE || !el('storage')) return;
     el('storage').addEventListener('toggle', () => { if (el('storage').open) load(); });
     el('stClear').onclick = async () => {
-      if (!confirm('Clear storage?\n\nDrafts, saved and scheduled prints, print history and the saved log are deleted. Settings stay.\n\nThe printer restarts.')) return;
+      if (!confirm('Clear storage?\n\nDrafts, templates, saved and scheduled prints, print history and the saved log are deleted. Settings stay.\n\nThe printer restarts.')) return;
       try { await post('/api/system/storage/clear'); window.toast('clearing storage - the printer restarts'); }
       catch (e) { window.toast(e.message, true); }
     };

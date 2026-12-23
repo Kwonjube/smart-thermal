@@ -7,6 +7,8 @@ computer on the Wi-Fi, with no app and no account.
 - **Type and print.** A web page served by the ESP32 itself. It starts simple (Basic), and
   every device can choose more: Standard, Advanced or Expert.
 - **Photos and pictures.** Dithered in the browser and printed in parts if long.
+- **Templates.** Coupons, a recipe, a reminder and a photo strip to fill in and print, and a
+  designer to change them or make your own.
 - **Styles.** List, note, love note, and a joke "Parking fine". "From image" copies the text
   of a screenshot as pixels, so nothing is misread.
 - **Drafts, saved lists and scheduled prints.** Kept on the unit and shared by every device.

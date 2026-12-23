@@ -298,6 +298,16 @@ static const char WEB_UI_PRO[] PROGMEM = R"HTML(
   // ---- What's new (v0.27) --------------------------------------------------
   // Newest first. "pro" entries show only on a SmartThermal Pro.
   const CHANGES = [
+    { v: '0.27.0-s9', d: '23 Dec 2026', items: [
+      'Settings: the Test bench is gone, now that the limit tests are done.' ] },
+    { v: '0.27.0-s8', d: '23 Dec 2026', items: [
+      'Designer: zoom with two fingers or the + and − buttons. "+ Photo" in the symbol list cuts out a face and gives it a look that suits the theme.',
+      'Settings, Templates: make each one Private, Visible or Public. Public ones can be used and copied by other printers.' ] },
+    { v: '0.27.0-s7', d: '23 Dec 2026', items: [
+      'Templates: choose Template in the Style menu. Coupons for Movie, Circus, Kinky, Pizza, 2 for 1, Date night and I O U, plus Reminder, Recipe and Photo strip.',
+      'Designer: change any template or make your own. Drag things into place; add text, symbols, pictures, borders and tear-off sections. Templates are kept on the printer for every device.' ] },
+    { v: '0.27.0-s6', d: '26 Nov 2026', items: [
+      'Photos online: when one looks too long, tick Try anyway to let the printer decide.' ] },
     { v: '0.27.0-s5', d: '25 Nov 2026', items: [
       'Settings: a Test bench, for measuring the printer’s and this unit’s limits (home network, Expert). For testing only; it will be switched off again afterwards.' ] },
     { v: '0.27.0-s4', d: '25 Nov 2026', items: [

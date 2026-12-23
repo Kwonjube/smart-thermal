@@ -107,6 +107,7 @@ This checks that:
 | print `/relay/connect` | Printers connect here (WebSocket) |
 | print `/p/<code>/…` | A printer's page for visitors (forwarded to the printer) |
 | print `/p/<code>/_r/printers` | Other visible printers (answered by the relay) |
+| print `/p/<code>/_r/templates[/<printer id>/<n>]` | Templates other printers have made Public (0.28; asked of those printers, never stored) |
 | print `/p/<code>-a` | The printer owner's page (owner code, device approvals) |
 | admin `/` | Admin page |
 | admin `/action` | Admin buttons (POST) |

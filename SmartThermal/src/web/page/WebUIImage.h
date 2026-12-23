@@ -74,6 +74,14 @@ static const char WEB_UI_IMAGE[] PROGMEM = R"HTML(
       <input type="checkbox" id="icut" checked style="width:auto"> Cut after each
     </label>
   </div>
+  <!-- v0.27.0-s6: offered after "too long for the printer"; the unit itself
+       holds the whole photo or refuses, so trying is safe. One print only. -->
+  <div class="row" id="iforceRow" style="margin-top:8px;display:none">
+    <label style="flex:0 0 auto;margin:0;text-transform:none;letter-spacing:0;
+                  display:flex;align-items:center;gap:6px;color:var(--ink);font-size:13px">
+      <input type="checkbox" id="iforce" style="width:auto"> Try anyway (the printer decides; may wait a minute)
+    </label>
+  </div>
 
   <div class="row" style="margin-top:12px">
     <button id="iprint" disabled>Print photo</button>
@@ -453,10 +461,15 @@ static const char WEB_UI_IMAGE[] PROGMEM = R"HTML(
     const room = window.PRINTER.photoRoom || 0;
     // Too big to hold right now: say so at once rather than retrying. Online
     // only - at home the unit can close the online link to make room.
-    if(z && (z.length > 150 * 1024 || (window.REMOTE && room && z.length > room * 1.2 + 2048)))
+    // "Try anyway" (v0.27.0-s6) skips this guess and lets the unit decide.
+    const tooBig = z && z.length > 150 * 1024;
+    const guess  = z && window.REMOTE && room && z.length > room * 1.2 + 2048;
+    if(tooBig || (guess && !el('iforce').checked)){
+      if(!tooBig) el('iforceRow').style.display = '';
       throw new Error('too long for the printer (' + Math.ceil(z.length / 1024) + ' KB'
         + (room ? ', room for about ' + Math.floor(room / 1024) + ' KB' : '')
-        + ') - crop it shorter or choose a narrower Width');
+        + ') - crop it shorter, choose a narrower Width' + (tooBig ? '' : ', or tick Try anyway'));
+    }
     const url = (z ? '/api/print/rasterz' : '/api/print/raster') + '?width=' + k.width + '&rows=' + k.rows
               + '&coverage=' + k.coverage + '&cut=' + (cut ? 1 : 0) + '&tail=' + (tail ? 1 : 0)
               + (z ? '&z=' + z.length : '');
@@ -483,6 +496,27 @@ static const char WEB_UI_IMAGE[] PROGMEM = R"HTML(
       }
     }
   }
+
+  // A whole drawn slip as one compressed job (v0.27.0-s7, for templates).
+  // Returns the job id, or 0 if the unit can't take it that way just now;
+  // the caller then sends it in parts.
+  window.sendWhole = async function(r, cut){
+    if(!zAvail() || r.data.length > 512 * 1024) return 0;
+    const z = hsCompress(r.data), room = window.PRINTER.photoRoom || 0;
+    if(z.length > 150 * 1024 || (room && z.length > room)) return 0;
+    const url = '/api/print/rasterz?width=' + r.width + '&rows=' + r.rows + '&coverage=' + coverageOf(r.data)
+              + '&cut=' + (cut ? 1 : 0) + '&tail=0&z=' + z.length;
+    for(let a = 0; ; a++){
+      const fd = new FormData();
+      fd.append('data', new Blob([z], { type:'application/octet-stream' }), 'raster.bin');
+      try{ return (await window.api(url, { method:'POST', body: fd })).jobId; }
+      catch(e){
+        if(!/out of memory|queue full/i.test(e.message || '')) throw e;
+        if(a >= 5) return 0;
+        await new Promise(ok => setTimeout(ok, 3000));
+      }
+    }
+  };
 
   // The unit holds one photo in memory at a time, so the next is sent only
   // once this one has printed (or failed) and its memory is free again.
@@ -537,6 +571,7 @@ static const char WEB_UI_IMAGE[] PROGMEM = R"HTML(
     el('iprog').textContent = done + ' printed' + (failed ? ', ' + failed + ' failed' : '')
       + (cancel ? ' \u2014 stopped' : '') + (lastErr ? ' (' + lastErr + ')' : '');
     if(done && !failed) window.toast(done === 1 ? 'Printed \u2713' : done + ' photos printed \u2713');
+    if(el('iforce').checked){ el('iforce').checked = false; el('iforceRow').style.display = 'none'; }
     running = false;
     render();
   }

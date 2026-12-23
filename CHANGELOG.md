@@ -5,6 +5,46 @@ Newest first. Firmware and printer page; the relay has its own (`relay/CHANGELOG
 sketch `SmartThermalPro/`). The page's "What's new" link shows a short version of this
 (`SmartThermal/src/web/page/WebUIPro.h`, `CHANGES`); keep the two in step.
 
+## 0.27.0-s9 (23 Dec 2026) — Test bench out
+Both units. The limit tests are done: the Test bench moves to `feature-ignore/test-bench/` and is
+no longer on the unit, which frees about 28 KB of flash. Download any results you still want
+before flashing.
+
+## 0.27.0-s8 (23 Dec 2026) — Photos as symbols, zoom, who sees a template
+Both units. "From other printers" also needs print relay 0.28.
+- **Zoom in the designer:** − / + buttons, two fingers, or Ctrl and the wheel. Tap the percentage
+  to go back to the whole template.
+- **Photos where the symbols are:** "+ Photo" in the symbol list. Trace round a face (or take an
+  oval, a heart or the whole picture), snap the line to the edge, choose one of eight looks:
+  Photo, Clean photo, Stamp, Comic, Newsprint, Engraved, Pencil, Drawing. Each theme suggests one
+  and changes it with the theme. Usable as a symbol, in borders, lines and backgrounds. The looks
+  use only the photo's own light and dark; nothing is generated. Same tool for all pictures.
+- **Settings → Templates** (home network): Private (home network only), Visible (everyone who
+  opens this printer; the default) or Public (other printers too, to view, print and copy).
+  Enforced by the unit. A copy of a Private template starts Private.
+- **From other printers** in the template form lists what other printers have made Public.
+
+## 0.27.0-s7 (23 Dec 2026) — Templates and the designer
+Both units. Style → **Template**: pick one, fill in what it asks for, print.
+- **Coupons:** Movie, Circus, Kinky, Pizza, 2 for 1, Date night, I O U. Also Reminder, Recipe
+  and Photo strip. All are ordinary templates: edit, copy or delete them, and bring them back.
+- **Designer:** shapes, corners and cut-out lines; 12 border styles; 8 background patterns;
+  text in 7 fonts with spacing, turning and curving; 54 symbols or any emoji; pictures; lines,
+  boxes, QR codes, writing lines; several tear-off sections; fields asked for when printing;
+  drag, resize, turn, snap, guides, layers, duplicate, lock, undo and redo.
+- **Kept on the printer** (up to 20), so every device sees them; also usable online, in Saved,
+  drafts and scheduled prints. "Clear storage" removes them.
+- Feature folder `src/features/designer/`; `web/build.js` packs its scripts and fonts into
+  `DesignerFiles.h`. `window.STYLE_EXT` lets a feature add a style to the Style menu.
+- Original unit: a template goes as one compressed job when there is room (`sendWhole`).
+- Flash on 4.0.0: original 1,808,662 bytes (about 26 KB spare), Pro 1,835,472.
+- Tests: `tests/designer_test.js`, `tests/host/templates_test.sh`.
+
+## 0.27.0-s6 (26 Nov 2026) — Try anyway
+Page only, original unit. After an online photo is refused as "too long for the printer", a tick
+offers **Try anyway**: the unit decides instead of the page's guess. One print only.
+- Test: `tests/try_anyway_test.js`.
+
 ## 0.27.0-s5 (25 Nov 2026) — Test bench
 Both units. A test feature, `src/features/test-bench/` (Settings → Test bench, home network,
 Expert): prints test patterns (ruled grey, grey, solid; with a mm ruler) as one job on the

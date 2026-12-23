@@ -55,6 +55,8 @@ static const char WEB_UI_FUTURE[] PROGMEM = R"HTML(
   // ---- The Text card, captured and restored ------------------------------
   function capture(){
     const style = el('tstyle').value, text = el('text').value;
+    const x = window.STYLE_EXT[style];             // a feature's style (WebUITemplate.h)
+    if (x) { const d = x.capture(); return d && { style, ext: d, cut: el('cut').value }; }
     if (style === 'fine' && window.PF) return { style, fine: Object.assign({}, window.PF.values()), cut: el('cut').value };
     if (style === 'image') {
       const img = window.fromImage && window.fromImage.state();
@@ -66,6 +68,7 @@ static const char WEB_UI_FUTURE[] PROGMEM = R"HTML(
              cut: el('cut').value, wwrap: el('wwrap').checked };
   }
   function titleOf(src){
+    if (src.ext) return (window.STYLE_EXT[src.style] || { title: s => s.name || 'Template' }).title(src.ext);
     if (src.style === 'fine') return [src.fine.title, src.fine.plate].filter(Boolean).join(' \u00b7 ') || 'Parking fine';
     const first = (src.text || '').split('\n').map(s => s.trim()).find(Boolean);
     return (first || (src.style === 'image' ? 'From image' : 'Untitled')).slice(0, 60);
@@ -96,6 +99,12 @@ static const char WEB_UI_FUTURE[] PROGMEM = R"HTML(
     if (s.style === 'image') {
       try { window.fromImage.set(await pictureCanvas(), s.img.mode); edits = window.fromImage.restore(s.img); }
       catch (e) { toast(e.message, true); return false; }
+    }
+    if (s.ext) {
+      const x = window.STYLE_EXT[s.style];
+      if (!x) { toast('this printer no longer has that style', true); return false; }
+      try { await x.restore(s.ext); } catch (e) { toast(e.message, true); return false; }
+      if (s.ext.pics) toast('its pictures were not kept - choose them again');
     }
     el('tstyle').value = s.style;
     el('text').value = s.text || '';
@@ -233,6 +242,7 @@ static const char WEB_UI_FUTURE[] PROGMEM = R"HTML(
   // The lines of a draft as they would read on paper.
   function fullText(it){
     const s = it.src || {};
+    if (s.ext) return (window.STYLE_EXT[s.style] || { lines: () => [] }).lines(s.ext);
     if (s.style === 'fine') {
       const f = s.fine || {};
       return [['Plate ' + (f.plate || ''), ''], [f.offence || '', ''], ['Penalty ' + (f.amount || '') + ' or ' + (f.settle || ''), '']];
@@ -286,10 +296,12 @@ static const char WEB_UI_FUTURE[] PROGMEM = R"HTML(
     return { style: el('tstyle').value, text: el('text').value, size: el('size').value, align: el('align').value,
              cut: el('cut').value, wwrap: el('wwrap').checked,
              fine: window.PF ? Object.assign({}, window.PF.values()) : null,
-             img: window.fromImage ? window.fromImage.snap() : null };
+             img: window.fromImage ? window.fromImage.snap() : null,
+             ext: Object.keys(window.STYLE_EXT).map(k => [k, window.STYLE_EXT[k].snap()]) };
   }
   function unsnapCard(c){
     if (c.img) window.fromImage.unsnap(c.img);
+    for (const [k, v] of c.ext) window.STYLE_EXT[k].unsnap(v);
     el('tstyle').value = c.style; el('text').value = c.text; el('size').value = c.size;
     el('align').value = c.align; el('cut').value = c.cut; el('wwrap').checked = c.wwrap;
     if (c.fine && window.PF) window.PF.set(c.fine);
@@ -648,6 +660,8 @@ static const char WEB_UI_FUTURE[] PROGMEM = R"HTML(
     if (f.rep === 'days' && !f.days) { toast('pick at least one day', true); return; }
     const n = nextLocal(f);
     if (!n || n < new Date()) { toast('that time has already passed', true); return; }
+    const x = window.STYLE_EXT[el('tstyle').value];
+    if (x) { try { await x.ready(); } catch (e) { toast(e.message, true); return; } }
     const slip = buildSlip();
     if (!slip) { toast('nothing to print yet', true); return; }
     const src = capture();

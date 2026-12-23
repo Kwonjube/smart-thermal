@@ -18,3 +18,5 @@ on this machine, with no Cloudflare account and no Access sign-in.
    (env `NAME`, `SECURE=1`, `HIDDEN=1`, `NEWCODE=1`, `BADSIG=1`, `PAUSED=1`, `LAST=...`).
 4. `curl localhost:8787/__test/approve`, then
    `RELAY=http://localhost:8787 LOGA=<log> LOGB=<log> node tests/remote_test.js`.
+
+Public templates (relay 0.28) need only step 1 and no unit harness: `node tests/shared_test.js`.

@@ -22,7 +22,7 @@ Partition Scheme **Huge APP (3MB No OTA/1MB SPIFFS)**; otherwise "Sketch too big
 | `src/items/` | Drafts, saved and scheduled prints |
 | `src/update/` | Signed updates (Pro); `UpdateKey.h` holds the owner's public key |
 | `src/lib/qrcode/` | QR code encoder (`stqr`, from Project Nayuki's QR Code generator, MIT) |
-| `src/features/` | Optional features that are built in (now: `parking-fine/`, `test-bench/`) |
+| `src/features/` | Optional features that are built in (now: `designer/`, `parking-fine/`) |
 | `feature-ignore/` | Optional features that are **not** built (now: `kiosk/`). Move a folder between the two to switch it: see `feature-ignore/README.md` |
 | `tools/` | Not built: page preview, Pro sketch maker, update signer |
 

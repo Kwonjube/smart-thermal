@@ -44,6 +44,8 @@ public:
   String substring(int a) const { return String(s.substr(a)); }
   void trim() { size_t a = s.find_first_not_of(" \t\r\n"); size_t b = s.find_last_not_of(" \t\r\n");
                 s = a == std::string::npos ? "" : s.substr(a, b - a + 1); }
+  void replace(const String& a, const String& b) { for (size_t i = 0; (i = s.find(a.s, i)) != std::string::npos; i += b.s.size()) s.replace(i, a.s.size(), b.s); }
+  int indexOf(const char* c) const { auto p = s.find(c); return p == std::string::npos ? -1 : (int)p; }
   bool reserve(size_t n) { s.reserve(n); return true; }
   const char* begin() const { return s.c_str(); } const char* end() const { return s.c_str() + s.size(); }
 };

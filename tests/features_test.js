@@ -8,9 +8,10 @@ const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
 const v = version();
 fs.writeFileSync(path.join(OUT, 'feat_default.html'), build({ version: v, demo: false }));
 fs.writeFileSync(path.join(OUT, 'feat_kiosk.html'), build({ version: v, demo: false, with: ['kiosk'] }));
-fs.writeFileSync(path.join(OUT, 'feat_demo_kiosk.html'), build({ version: v, demo: true, with: ['kiosk'] }));
+fs.writeFileSync(path.join(OUT, 'feat_bench.html'), build({ version: v, demo: false, with: ['test-bench'] }));
+fs.writeFileSync(path.join(OUT, 'feat_demo_kiosk.html'), build({ version: v, demo: true, with: ['kiosk', 'test-bench'] }));
 
-check(features().map(f => f.name).join() === 'parking-fine,test-bench', 'built in by default: parking-fine, test-bench');
+check(features().map(f => f.name).join() === 'designer,parking-fine', 'built in by default: designer, parking-fine');
 check(features(['kiosk']).some(f => f.name === 'kiosk'), 'kiosk found in feature-ignore/');
 
 (async () => {
@@ -27,11 +28,16 @@ check(features(['kiosk']).some(f => f.name === 'kiosk'), 'kiosk found in feature
   check(styles.includes('fine'), 'default: Parking fine in the Style menu');
   check(await p.$('#kiosk') === null && await p.$('#featureSettings') !== null, 'default: no Kiosk section, slot present');
   const st = await p.evaluate(async () => (await (await fetch('/api/printer/status')).json()).system.features);
-  check(JSON.stringify(st) === '["parking-fine","test-bench"]', 'default: status lists the features built in ' + JSON.stringify(st));
-  check(await p.$('#featureSettings #testbench') !== null, 'default: Settings > Test bench is there');
+  check(JSON.stringify(st) === '["designer","parking-fine"]', 'default: status lists the features built in ' + JSON.stringify(st));
+  check(await p.$('#testbench') === null, 'default: no Test bench');
   const pref = await p.$$eval('#prefRow select', s => s.length ? [...s[0].options].map(o => o.value) : []);
   check(pref.includes('fine'), 'default: Preferences Style offers Parking fine too');
-  // The Test bench runs a test (the preview's pretend printer) and lists it.
+  check(!errs.length, 'default: no page errors ' + (errs[0] || ''));
+  await p.close();
+
+  // Built with the Test bench: it runs a test (the preview's pretend printer) and lists it.
+  ({ p, errs } = await open('feat_bench.html'));
+  check(await p.$('#featureSettings #testbench') !== null, 'with test-bench: Settings > Test bench is there');
   await p.evaluate(() => { const d = document.getElementById('testbench');
     for (let x = d; x; x = x.parentElement) if (x.tagName === 'DETAILS') x.open = true;
     d.dispatchEvent(new Event('toggle')); });
@@ -42,7 +48,7 @@ check(features(['kiosk']).some(f => f.name === 'kiosk'), 'kiosk found in feature
   await p.select('#tbPreset', 'X2'); await p.$eval('#tbRun', e => e.click()); await sleep(4000);
   check(await p.$eval('#tbResults', t => /no room: held 120 of/.test(t.textContent)),
         'Test bench: 1 m held in memory is refused on the original unit, with how much fitted');
-  check(!errs.length, 'default: no page errors ' + (errs[0] || ''));
+  check(!errs.length, 'with test-bench: no page errors ' + (errs[0] || ''));
   await p.close();
 
   // Built with the kiosk: its Settings section appears and saves.
@@ -59,7 +65,9 @@ check(features(['kiosk']).some(f => f.name === 'kiosk'), 'kiosk found in feature
   // Online view: no kiosk set-up for visitors even when built in.
   ({ p, errs } = await open('feat_kiosk.html', '?view=online'));
   check(await p.$('#kiosk') === null, 'with kiosk, online: no Kiosk section');
-  check(await p.$('#testbench') === null, 'online: no Test bench');
+  await p.close();
+  ({ p, errs } = await open('feat_bench.html', '?view=online'));
+  check(await p.$('#testbench') === null, 'with test-bench, online: no Test bench');
   await p.close();
   // The public demo leaves the kiosk's (home-only) part out entirely.
   check(!/kSave/.test(fs.readFileSync(path.join(OUT, 'feat_demo_kiosk.html'), 'utf8')), 'demo: kiosk set-up left out');

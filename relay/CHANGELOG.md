@@ -2,6 +2,36 @@
 
 Newest first. The relay is one file, `src/index.js`; deploy with `npx wrangler deploy`.
 
+## Print relay 0.28: public templates between printers (firmware 0.27.0-s8)
+
+Owner's request (23 Dec 2026): a template marked Public on one printer can be viewed, printed
+and copied by others. **Not deployed yet; review first.** Printers work as before without it.
+
+### Change (src/index.js)
+- `GET /p/<code>/_r/templates`: `[{ref:"<printer id>/<n>", name, by}]` from the other approved,
+  online printers. `by` is empty unless that printer lets others see it.
+- `GET /p/<code>/_r/templates/<printer id>/<n>`: one design, fetched from its printer at that
+  moment (128 KB at most, must be JSON).
+- The relay asks a printer only for `/api/templates/public`, which the firmware answers with
+  Public templates alone. A 404 (older firmware, or not public) is not logged.
+- `POST /api/templates/share` joins the paths refused before they reach a printer.
+
+### Why it is safe
+- Nothing is stored: names are kept in memory for a minute, designs not at all. Nothing new in
+  the database; no protocol or configuration change; no template names in the activity log.
+- `access-control-allow-origin: *` on these two paths only, because a printer's page at home is
+  another origin. No cookies are used or sent, and the content is public by its owner's choice.
+- They are answered before the extra-secure check: they reveal nothing about the printer whose
+  link is used, only what other owners published. A working `/p/` code is still needed, and
+  wrong codes still count towards the limit.
+- A printer is asked for its list at most once a minute (every 10 minutes if it has no such
+  path), and a slow one holds up a visitor for 6 seconds at most.
+- The page treats a design as untrusted: `clean()` reduces it to known values.
+
+### Test
+`tests/shared_test.js` (20 checks) against this code under `wrangler dev --local`: list, naming,
+private/visible/waiting printers, forged references, extra-secure, caching, stuck and offline.
+
 ## Print relay 0.27: WebAssembly allowed on printer pages (for SmartThermal Pro OCR)
 
 SmartThermal Pro (an ESP32-S3 unit with 8 MB of memory) will read text from screenshots

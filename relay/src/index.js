@@ -25,6 +25,10 @@ const MAX_PENDING_JOINS = 20;         // waiting join requests in total
 const MAX_JOINS_PER_IP = 3;           // waiting join requests per IP
 const HELLO_TIMEOUT = 30_000;         // sockets must say hello within this time
 const MAX_SOCKETS = 200;
+const SHARE_FRESH = 60_000;           // public templates: a printer is asked for its list at most this often ...
+const SHARE_NONE = 10 * 60_000;       // ... and one that has none to give (older firmware), this often
+const SHARE_WAIT = 6_000;             // how long a visitor waits for slow printers' lists
+const SHARE_MAX = 128 * 1024;         // one template
 const LOG_KEEP = 3000;                // activity log entries kept ...
 const LOG_DAYS = 30;                  // ... and for at most this long
 const SLOW_MS = 30_000;               // answers slower than this are logged
@@ -33,7 +37,7 @@ const LOG_PER_MIN = 20;               // new lines per printer (or for the relay
 
 // Paths the printer refuses anyway; refused here first (spec section 5).
 const BLOCKED_PREFIXES = ['/api/settings', '/api/system', '/api/print/raw', '/api/jobs/clear', '/api/online', '/log', '/setup'];
-const BLOCKED_POST = ['/api/kiosk', '/api/clock'];
+const BLOCKED_POST = ['/api/kiosk', '/api/clock', '/api/templates/share'];
 
 // ---------------------------------------------------------------- headers
 const SEC_COMMON = {
@@ -347,6 +351,7 @@ export class Relay extends DurableObject {
   }
   // A failed visitor request: method + path only (no query, no body).
   logReq(pid, job, status, why) {
+    if (job.quiet && status < 500) return;           // the relay's own question; older firmware answers 404
     const kb = job.body ? Math.round(job.body.byteLength / 1024) : 0;
     const secs = ((Date.now() - (job.t0 || Date.now())) / 1000).toFixed(1);
     const what = `${job.m} ${job.path} -> ${status}: ${why || 'no reason given'}`;
@@ -735,6 +740,10 @@ export class Relay extends DurableObject {
     const dev = await this.device(request, p);
     const approved = !!dev && (dev.role === 'guest' || dev.role === 'owner');
 
+    // Before the extra-secure check: this gives nothing of THIS printer, only what other
+    // owners made public, and its own page at home must be able to ask without a device cookie.
+    if (rest === '/_r/templates' || rest.startsWith('/_r/templates/')) return this.publicTemplates(request, p, rest);
+
     if (rest === '/_r/ask') {
       if (!p.secure) return plain(404, 'Not found');
       if (request.method !== 'POST') return redirect(303, `/p/${code}/`);
@@ -755,6 +764,81 @@ export class Relay extends DurableObject {
     if (rest.startsWith('/_r/')) return plain(404, 'Not found');
 
     return this.forward(request, url, p, rest, dev && dev.role === 'owner' ? 'owner' : 'guest');
+  }
+
+  // ------------------------------------------------------------ public templates (0.28)
+  // Templates a printer's owner has marked Public, for the owners and visitors of other
+  // printers. Nothing is kept here but each list, in memory, for a minute; a template
+  // itself is fetched from its printer when someone opens it. The printer decides what
+  // is public: this asks only /api/templates/public, which never gives anything else.
+  askUnit(p, path, limit) {
+    return new Promise((resolve) => {
+      const r = this.rtFor(p.id);
+      if (!this.socketFor(p.id) || r.queue.filter((j) => j.kind === 'req').length >= MAX_QUEUE) return resolve(null);
+      const job = {
+        pid: p.id, kind: 'req', id: ++r.seq, m: 'GET', p: path, path: path.slice(0, 80), t0: Date.now(), ct: '', body: new ArrayBuffer(0),
+        who: 'guest', ua: 'print-relay', quiet: true, countPrint: false,
+        resolve: async (res) => {
+          try {
+            const b = await readLimited(res.body, limit);
+            resolve(b === null ? { status: 502 } : { status: res.status, text: new TextDecoder().decode(b) });
+          } catch { resolve({ status: 502 }); }
+        },
+      };
+      job.waitTimer = setTimeout(() => {
+        const i = r.queue.indexOf(job);
+        if (i >= 0) { r.queue.splice(i, 1); this.failJob(job, 504, 'The printer took too long to answer.'); }
+      }, REQ_TIMEOUT);
+      r.queue.push(job);
+      this.pump(p.id);
+    });
+  }
+
+  async sharedBy(p) {
+    this.shared = this.shared || new Map();
+    let s = this.shared.get(p.id);
+    if (s && (s.busy || Date.now() - s.at < s.keep)) return s.busy || s.list;
+    s = { at: Date.now(), keep: SHARE_FRESH, list: [] };
+    this.shared.set(p.id, s);
+    s.busy = (async () => {
+      const r = await this.askUnit(p, '/api/templates/public', 8192);
+      try {
+        if (r && r.status === 200) {
+          s.list = (JSON.parse(r.text).list || []).slice(0, 20)
+            .filter((t) => t && Number.isInteger(t.id) && t.id > 0).map((t) => ({ id: t.id, name: clean(t.name, 40) || 'Template' }));
+        } else if (r && r.status === 404) s.keep = SHARE_NONE;
+      } catch { s.list = []; }
+      s.at = Date.now(); s.busy = null;
+      return s.list;
+    })();
+    return s.busy;
+  }
+
+  async publicTemplates(request, p, rest) {
+    if (request.method !== 'GET') return plain(405, 'Method not allowed', { allow: 'GET' });
+    const h = printerHeaders();
+    h.set('content-type', 'application/json');
+    // Printers' pages at home (http://192.168...) ask from another origin. No cookies are
+    // involved, and what this returns is public by its owner's choice.
+    h.set('access-control-allow-origin', '*');
+    const deny = (status, msg) => plain(status, msg, { 'access-control-allow-origin': '*' });
+    if (rest === '/_r/templates') {
+      const others = this.all("SELECT * FROM printers WHERE status = 'on' AND id != ? ORDER BY name", p.id).filter((x) => this.socketFor(x.id));
+      const lists = await Promise.all(others.map((x) => Promise.race([
+        this.sharedBy(x), new Promise((ok) => setTimeout(() => ok([]), SHARE_WAIT)),
+      ])));
+      // The printer is named only if its owner lets other printers see it.
+      const out = others.flatMap((x, i) => lists[i].map((t) => ({ ref: `${x.id}/${t.id}`, name: t.name, by: x.visible ? x.name : '' })));
+      return new Response(JSON.stringify(out), { headers: h });
+    }
+    const m = rest.match(/^\/_r\/templates\/([A-Za-z0-9_-]{16})\/(\d{1,9})$/);
+    const x = m && this.one("SELECT * FROM printers WHERE id = ? AND status = 'on'", m[1]);
+    if (!x) return deny(404, 'Not found');
+    const r = await this.askUnit(x, `/api/templates/public?id=${m[2]}`, SHARE_MAX);
+    if (!r) return deny(503, 'That printer is offline or busy.');
+    if (r.status !== 200) return deny(r.status === 404 ? 404 : 502, 'Not available.');
+    try { JSON.parse(r.text); } catch { return deny(502, 'Not available.'); }
+    return new Response(r.text, { headers: h });
   }
 
   async forward(request, url, p, rest, who) {

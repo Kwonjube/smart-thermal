@@ -299,6 +299,13 @@ static const char WEB_UI_TEMPLATE[] PROGMEM = R"HTML(
   })();
 
   const styleOf = () => el('tstyle').value;
+  // Styles added by features (v0.27.0-s7), by their value in the Style menu.
+  // Each: hint(), show(on), render() -> {canvas, rows, width, data} or null,
+  // ready() (a promise: everything needed to draw is here), printed(), and
+  // for drafts and saved prints capture(), restore(x), title(x), lines(x),
+  // snap(), unsnap(x).
+  window.STYLE_EXT = {};
+  const ext = () => window.STYLE_EXT[styleOf()] || null;
 
   // The extracted screenshot: its pixels (dark mode already flipped to
   // dark-on-light), the words found in it, and the blocks with any the
@@ -439,6 +446,7 @@ static const char WEB_UI_TEMPLATE[] PROGMEM = R"HTML(
   // Render to 1 bit. Returns { canvas, rows, width, data } or null.
   function render(forPreview){
     dateBand = null;
+    if (ext()) return ext().render();
     const raw = el('text').value, img = styleOf() === 'image', fine = styleOf() === 'fine';
     if (fine && !window.PF) return null;
     if (!fine && !raw.trim() && !(img && fiRes)) return null;
@@ -481,13 +489,14 @@ static const char WEB_UI_TEMPLATE[] PROGMEM = R"HTML(
     el('tcv').style.display = on ? 'block' : 'none';
     const ww = el('wwrap'); if (ww) ww.parentElement.style.visibility = on ? 'hidden' : '';
     // A theme is filled in from its form: no text box, no size or align.
-    const fine = styleOf() === 'fine';
-    el('text').style.display = fine ? 'none' : '';
-    ['align', 'size'].forEach(id => el(id).parentElement.style.display = fine ? 'none' : '');
+    const fine = styleOf() === 'fine', x = ext(), form = fine || !!x;
+    el('text').style.display = form ? 'none' : '';
+    ['align', 'size'].forEach(id => el(id).parentElement.style.display = form ? 'none' : '');
     if (window.PF) window.PF.show(fine);
+    for (const k in window.STYLE_EXT) window.STYLE_EXT[k].show(window.STYLE_EXT[k] === x);
     el('print').textContent = on ? 'Print ' + el('tstyle').selectedOptions[0].text.toLowerCase()
                                  : 'Print text';
-    el('thint').textContent = !on ? '' :
+    el('thint').textContent = !on ? '' : x ? x.hint() :
       styleOf() === 'list'
         ? 'First line is the title. Each line after it gets a tick box; end a line with : for a heading.'
       : fine
@@ -624,9 +633,11 @@ static const char WEB_UI_TEMPLATE[] PROGMEM = R"HTML(
   }
 
   async function printTemplate(){
+    const x = ext();
+    if (x) { try { await x.ready(); } catch (e) { window.toast(e.message, true); return; } }
     const r = render(false);
     if (!r) { window.toast('nothing to print', true); return; }
-    await sendRaster(r, el('cut').value === '1', el('print'));
+    if (await sendRaster(r, el('cut').value === '1', el('print')) && x) x.printed();
   }
 
   // Sends a rendered slip in parts, each after the last has printed.
@@ -647,11 +658,25 @@ static const char WEB_UI_TEMPLATE[] PROGMEM = R"HTML(
         window.toast('queued as job #' + id);
         window.confirmPrinted(id);
         if (typeof loadJobs === 'function') loadJobs();
+        if (btn) btn.disabled = false;
+        return true;
       } catch (e) { window.toast(e.message, true); }
       if (btn) btn.disabled = false;
-      return;
+      return false;
     }
+    let sent = false;
     try {
+      // A framed template has no white row to split at, so it goes whole and
+      // compressed when the unit has room for it (v0.27.0-s7); otherwise in
+      // parts, like the other styles.
+      const id = r.whole && list.length > 1 && window.sendWhole ? await window.sendWhole(r, cut) : 0;
+      if (id) {
+        window.toast('queued as job #' + id);
+        window.confirmPrinted(id);
+        if (typeof loadJobs === 'function') loadJobs();
+        if (btn) btn.disabled = false;
+        return true;
+      }
       for (let i = 0; i < list.length; i++) {
         const d = list[i], rows = d.length / (r.width / 8);
         let set = 0; for (const b of d) { let v = b; while (v) { set += v & 1; v >>= 1; } }
@@ -681,11 +706,12 @@ static const char WEB_UI_TEMPLATE[] PROGMEM = R"HTML(
                                      : 'queued as job #' + res.jobId);
         if (!last && (await waitDone(res.jobId)) !== 'done')
           throw new Error('part ' + (i + 1) + ' failed - stopped');
-        if (last) window.confirmPrinted(res.jobId);
+        if (last) { window.confirmPrinted(res.jobId); sent = true; }
       }
       if (typeof loadJobs === 'function') loadJobs();
     } catch (e) { window.toast(e.message, true); }
     if (btn) btn.disabled = false;
+    return sent;
   }
 
   window.tplPreview = preview;          // the theme form asks for redraws

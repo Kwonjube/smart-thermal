@@ -10,6 +10,7 @@ Nothing here is uploaded to the ESP32. Everything runs on a PC.
 | Pro Waiting list and signed updates in the S3 emulator (install, refuse, rollback) | `bash emulator/run.sh <qemu-system-xtensa> <build.sh>` (`emulator/README.md`) | Espressif QEMU, arduino-cli, Node, Python 3 |
 | Pro signed updates: signature checks on a PC | `bash host/update_test.sh` | Node 18+, g++, libmbedtls-dev (2.28+, PSA) |
 | Online identity on PSA: old keys still work | `sh host/onlinekey_test.sh` | g++, libmbedtls-dev 2.28 |
+| Templates: the designer's storage code on a PC | `sh host/templates_test.sh <ArduinoJson src folder>` | g++ (Linux, macOS or WSL), ArduinoJson 7 |
 | Scheduler and storage | `sh host/build.sh` | g++ (Linux, macOS or WSL), ArduinoJson 7 (`ARDUINOJSON`) |
 | Schedule maths only | `g++ -std=c++17 sched_test.cpp -o sched_test && ./sched_test` | g++ |
 | Relay session (firmware side) | `sh relayhost/build.sh`, then `sh start_stack.sh` and `node remote_test.js` | g++, ArduinoJson 7, Mbed TLS with PSA (system libmbedtls-dev 2.28 works, or an Mbed TLS 4 tree in `MBEDTLS`) |

@@ -23,13 +23,14 @@ To see a feature in the preview before moving it in:
 |---|---|---|
 | `kiosk/` | The party kiosk: `/kiosk`, a clean screen for guests to type a message, pick a style and decoration, add a photo and print; Settings → Kiosk to set it up. About 25 KB of flash. | Nothing beyond the firmware's own libraries. The camera needs a one-off browser setting on the kiosk computer. |
 | `emulator-bench/` | Serial test keys for the Pro emulator tests (`tests/emulator/run.sh` moves it in on a scratch copy). Compiles to nothing on a real unit. | `-DST_EMULATOR` builds only. |
+| `test-bench/` | Settings → Test bench: test patterns and measurements for the printer's and unit's limits. Built in from 0.27.0-s5 to s8; moved here in s9 when the limit tests were done. About 28 KB of flash: the original unit has little more than that spare, so take it out again afterwards. | Nothing beyond the firmware's own libraries. |
 
 ## Built in (src/features/)
 
 | Folder | What |
 |---|---|
+| `designer/` | Templates, coupons and the designer (0.27.0-s7): Style → Template, `/api/templates`. About 115 KB of flash, mostly fonts and symbols. After changing anything in its `web/` folder, run `node SmartThermal/src/features/designer/web/build.js`. |
 | `parking-fine/` | The Parking fine in the Text card's Style menu, and `/api/theme` for its saved wording. |
-| `test-bench/` | Settings → Test bench (0.27.0-s5): test patterns and measurements for the limit tests. **Move it here when testing is done** (about 28 KB of flash). |
 
 ## Writing a feature
 

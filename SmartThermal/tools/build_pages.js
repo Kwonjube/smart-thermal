@@ -52,7 +52,9 @@ function features(extra) {
       if (!h) throw new Error(`${dir}: page block ${block} not found`);
       page = raw(dir + '/' + h, block);
     }
-    out.push({ name, page });
+    // Files the feature serves besides its page part (web/build.js, files()).
+    const wb = path.join(SRC, dir, 'web', 'build.js'), w = fs.existsSync(wb) ? require(wb) : null;
+    out.push({ name, page, files: w ? w.files() : {}, ver: w ? w.ver() : '' });
   }
   return out;
 }
@@ -91,7 +93,7 @@ ${fs.readFileSync(path.join(__dirname, 'fakeunit.js'), 'utf8')}
     + '<rect x="3" y="27" width="10" height="10" fill="#000"/><text x="20" y="24" font-size="6" text-anchor="middle" font-family="sans-serif">QR</text></svg>');
   const papers = [];
   const unit = FakeUnit.createUnit({ version: CFG.version, hostname: 'print', remote: online, demo: CFG.demo, home: CFG.home, rasterz: !CFG.demo, pro,
-    features: CFG.features,
+    features: CFG.features, files: CFG.files, filesVer: CFG.filesVer,
     onPrint: (p) => { papers.push(p); window.dispatchEvent(new Event('fake-print')); } });
   window.__fakeUnit = unit;
   if (pro) setInterval(() => unit.tick(), 400);     // the pretend printer works by itself
@@ -102,6 +104,11 @@ ${fs.readFileSync(path.join(__dirname, 'fakeunit.js'), 'utf8')}
     const href = typeof input === 'string' ? input : input.url;
     if (/^(blob:|data:)/.test(href) && real) return real(input, init);
     const u = new URL(href, 'http://unit.local');
+    // Templates other printers made Public (relay 0.28): one to try.
+    const pub = /\\/_r\\/templates(\\/.+)?$/.exec(u.pathname);
+    if (pub) { await new Promise(r => setTimeout(r, 300)); const T = (s, y, z, o) => Object.assign({ t: 'text', s, x: 60, y, w: 456, z, al: 'center' }, o);
+      const d = { v: 1, w: 576, h: 300, corner: 'ticket', cr: 30, border: { s: 'solid', t: 5, i: 8 }, els: [T('CAR WASH', 44, 80, { f: 'narrow', fit: 1 }), T('Good for one wash and a vacuum', 148, 28, { b: 1, k: 'Good for', ft: 'long' }), T('', 214, 28, { al: 'left', pre: 'To:', k: 'To' })] };
+      return new Response(JSON.stringify(pub[1] ? d : [{ ref: 'PretendPrinter01/3', name: 'Coupon: Car wash', by: 'Garage printer' }]), { status: 200, headers: { 'Content-Type': 'application/json' } }); }
     if (u.host !== 'unit.local') return new Response('{"error":"offline preview"}', { status: 503 });
     const headers = {};
     try { new Headers(init.headers || {}).forEach((v, k) => { headers[k] = v; }); } catch (e) {}
@@ -227,7 +234,9 @@ const HOME_SAMPLE = { host: 'print.example.com', url: 'https://print.example.com
 const NOT_IN_DEMO = [/justifiedsystems/i, /example\.com/i, /R8XK2M/, /k7f3q9/, /\/api\/online/, /\/api\/settings"/, /owner code/i];
 
 function build(cfg) {
-  cfg = Object.assign({ features: features(cfg.with).map(f => f.name) }, cfg);
+  const fs_ = features(cfg.with), files = {};
+  for (const f of fs_) for (const n in f.files) files[n] = f.files[n].toString('base64');
+  cfg = Object.assign({ features: fs_.map(f => f.name), files, filesVer: fs_.map(f => f.ver).join('') }, cfg);
   let page = assemble(cfg.with);
   if (cfg.demo) {
     // Settings, online-printing set-up and kiosk set-up are marked home-only

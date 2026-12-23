@@ -1,8 +1,22 @@
 # Smart Thermal — Handover
 
-**State on 25 Nov 2026:**
+**State on 23 Dec 2026:**
+- **0.27.0-s9 (23 Dec, evening), built and tested in the sandbox, with the owner to publish and flash (both units). Contains s6 to s8.**
+  - **Test bench removed** (owner, 23 Dec: limit tests complete): moved to `feature-ignore/test-bench/`. Its core hooks (`runOnPrinterTask()`, `restMsFor()`, `restAfter()`) stay, unused, so it can come back.
+  - **Fixed from s8:** through the website, reopening a photo already in a design ("Change look or outline", "Cut out or trace") was blocked by the relay's page rules (`connect-src 'self'` refuses `fetch()` of a `data:` address). It now loads as an image. **Rule: never `fetch()` a `data:` or `blob:` address in the page.** New `tests/csp_test.js` runs the designer under the relay's and the demo's real page rules.
+  - **Sizes (4.0.0):** original 1,796,878 of 1,835,008, about 37 KB left.
+  - **Release steps given to the owner (23 Dec):** 1 publish the zip with GitHub Desktop; 2 send `website-handoff-0_27_0-s9.zip` (relay 0.28 + demo) to the website chat; 3 deploy the relay; 4 flash both units; 5 the paper checks in section 20 and 20.1.
+  - **Pipeline after that (order proposed, not yet approved):** 1 long online photos on the original unit (split or store, end of section 19); 2 settings backup and restore, simple and entire (section 17); 3 Waiting list and names on the original unit (section 17); 4 remote management from the admin portal (section 17); 5 Pro: Extract text by OCR; 6 speech palm cards, dated templates drawn by the Pro, kiosk decorations. Decision still open: Wi-Fi updates on the original unit (section 17, A).
+  - **Discrepancies (23 Dec):** `docs/PROTOCOL.md` still gives `print…/admin` as the admin page (lines 30 and 196) and lacks `/_r/templates`; the owner has not yet said to correct it. `UpdateKey.h` in the repository holds the owner's real public key, not the empty placeholder that section 16 describes, so no `pubkey` step is needed before building the Pro.
+- **0.27.0-s8 (23 Dec), replaced by s9 the same day:** designer zoom, photos as symbols with eight looks, Private/Visible/Public templates, templates from other printers. Section 20.1. Contains s7. **Sharing between printers also needs print relay 0.28 deployed** (in `relay/`, not deployed; the website chat should review it first).
+- **0.27.0-s7 (23 Dec), replaced by s8 before the owner reported back: templates and the designer.** Seven coupon starters, Reminder, Recipe and Photo strip; a full designer; templates kept on the printer. Section 20. Not yet seen on paper or on real hardware.
+- **Admin portal (owner, 23 Dec: "I believe that's done"):** not checked from here. The brief is `claude/ADMIN-PORTAL-BRIEF.md`; confirm what was built before relying on it.
+- **Public repository:** `https://github.com/Kwonjube/smart-thermal`. On 23 Dec it held 0.27.0-s5 (commit 58ed9ea); **s6 was not there.** s7 was built from s5 with s6's change put back from the 26 Nov chat.
+
+**Earlier (26 Nov):**
+- **0.27.0-s6 (26 Nov), built and tested in the sandbox:** "Try anyway" tick on the photo card after an online "too long for the printer" (original unit): the unit decides instead of the page's guess. Owner's first bench results and the sharpened understanding of the online limit: section 19.
 - **0.27.0-s5 (25 Nov, evening), built and tested in the sandbox:** the **Test bench** feature (`src/features/test-bench/`, Settings → Test bench) for the limit tests in the checklist Sheet. Section 19. To move to `feature-ignore/` when testing is done.
-- **Owner, 25 Nov 17:11:** the new original unit is set up; the Pro is being upgraded (SmartThermalPro folder replaced). Commits are delivered as a git bundle + patches (`smart-thermal-commits-*.zip`, HOW-TO inside); the owner publishes to GitHub himself when ready. Never push from here.
+- **Owner, 25 Nov 17:11:** the new original unit is set up; the Pro is being upgraded (SmartThermalPro folder replaced). The owner publishes to GitHub himself (GitHub Desktop; routine in section 1). Deliver one full zip per version; commit bundles are no longer sent (26 Nov). Never push from here. **26 Nov:** both units flashed with 0.27.0-s5; s5 published by the owner.
 - **0.27.0-s4 (25 Nov), built and tested in the sandbox, with the owner for preview then flash (both units):** test-only code culled, sources in named `src/` folders, optional features as folders (`src/features/` built in, `feature-ignore/` not built; **kiosk moved to `feature-ignore/`**), crypto ported to PSA so it builds on **esp32 board package 4.x** (4.0.0 tested; 3.3.x still builds). Photo dials reduced to Brightness. See section 18. The owner must replace the `SmartThermal` folder (not merge) and, if a Pro key was made, run `sign_update.js pubkey` before building Pro.
 
 **Earlier state (26 Oct–25 Nov):**
@@ -41,7 +55,7 @@ To start a new chat, give it this file and the repository.
 **Division of work**
 - **This project:** the firmware, the printer's web page (the same page visitors see online), the preview/demo generator, and the relay code (`relay/`).
 - **The website chat** (a separate chat; Cloudflare Pages): the main site, hosting the demo, and Pages headers. It reviews relay changes before the owner deploys.
-- **The owner:** uploads the raw sketch files with the Arduino IDE (GitHub is only a public copy for people who want to build it themselves; deliver zips, don't push). Flashes the ESP32, deploys the relay (`npx wrangler deploy`), and passes `dist/demo.html` to the website chat, renaming it to `index.html`.
+- **The owner:** uploads the raw sketch files with the Arduino IDE (GitHub is only a public copy for people who want to build it themselves; deliver zips, don't push). **Owner's repository routine (26 Nov):** `C:\Git\smart-thermal` with GitHub Desktop; no command-line git. Per version: delete everything there except `.git`, extract the whole zip's contents in, commit in GitHub Desktop, push when ready to publish. So send **one full zip per version**; commit bundles and patches are not used. Flashes the ESP32, deploys the relay (`npx wrangler deploy`), and passes `dist/demo.html` to the website chat, renaming it to `index.html`.
 
 **Workflow**
 1. Change the code in `SmartThermal/` (page = `src/web/page/WebUI*.h`; map in `SmartThermal/README.md`).
@@ -77,7 +91,7 @@ To start a new chat, give it this file and the repository.
 4. **Welcome-slip checks (from 0.24.1, still to confirm):** prints once with a QR code; `/log` shows `[slip] welcome online queued` / `printed`, or `not printed: <why>`, never a loop.
 5. **Online drops.** The relay log shows "Printer's last drop: link closed without a goodbye" every 1–5 hours, each reconnecting within seconds; one 504 seen. Watch only.
 6. **Printer stops answering after long idle (parked by the owner).** The keep-awake phantom print was **removed in 0.27.0-s4** (owner: "no one tests it like that now"). If the problem returns, look again with fresh evidence.
-7. **0.27 (the rest of the big update):** templates (Recipe, Reminder, Voucher, Photo strip, speech palm cards); a "make your own" designer inside the Style menu (never a free-form canvas); 2–3 stored WOFF2 fonts (need free storage); more kiosk decorations and a MacBook dry run; Extract text tuning (the owner will supply real screenshots and handwriting samples; handwriting stays layout-based, no OCR).
+7. **0.27 (the rest of the big update):** ~~templates (Recipe, Reminder, Voucher, Photo strip), the designer, stored fonts~~ **built in 0.27.0-s7 (section 20)**; the owner's request of 23 Dec replaced "never a free-form canvas". Still to do: speech palm cards; more kiosk decorations and a MacBook dry run; Extract text tuning (the owner will supply real screenshots and handwriting samples; handwriting stays layout-based, no OCR).
 8. ~~Lend-out switch-over~~ — done differently: the trainer and bench are **gone** in 0.27.0-s4 (no switches left). The acceptance tests (section 9) still apply.
 9. **Profiles for another printer or roll: dropped** (owner, 26 Oct: another model worked with no issues).
 
@@ -106,7 +120,7 @@ To start a new chat, give it this file and the repository.
 
 | Path | What |
 |---|---|
-| `SmartThermal/` | Arduino sketch: firmware and page. Folder name must match the `.ino`. Since 0.27.0-s4: `SmartThermal.ino` + `src/<area>/` (map: `SmartThermal/README.md`), `src/features/` (built-in features), `feature-ignore/` (features not built: kiosk; test bench). |
+| `SmartThermal/` | Arduino sketch: firmware and page. Folder name must match the `.ino`. Since 0.27.0-s4: `SmartThermal.ino` + `src/<area>/` (map: `SmartThermal/README.md`), `src/features/` (built-in features), `feature-ignore/` (features not built: kiosk, emulator-bench, test-bench since 0.27.0-s9). |
 | `SmartThermal/tools/build_pages.js` | Assembles the page exactly as `WebApi::handleIndex()` sends it, then adds the pretend printer. Writes `dist/preview.html` and `dist/demo.html`. The demo strips home-only blocks and fails on forbidden strings. |
 | `SmartThermal/tools/fakeunit.js` | The pretend printer, shared by the preview, the demo and `tests/mock.js` |
 | `SmartThermal/tools/make_pro.js` | Makes `SmartThermalPro/` from `SmartThermal/` (all folders but `tools/`) with `tools/pro-partitions.csv`. Run after every source change. |
@@ -165,7 +179,7 @@ USB upload errors such as "Serial data stream stopped" come from the cable or po
 
 **Settings (0.27.0-s4 order):** printer and network (Paper, Printer IP, Port, Hostname, Auto cut, Debug; **Chunk rows removed**, always automatic) … **Online printing** (no relay address field: the host is fixed to `RELAY_HOST`; an old saved `host` is removed on save), with the link, owner code, owner page link and two QR codes ("Anyone with the link", "Owner page") → feature sections (**Kiosk** when built) → **Storage and reset** (home only, hidden from the demo):
 - storage line (used / total / free, "Nearly full" under 64 KB);
-- **Clear storage** (one confirm): removes drafts, saved and scheduled prints, print history and the saved log; settings stay. Sets NVS `unit/fmt`, restarts, formats LittleFS before mounting.
+- **Clear storage** (one confirm): removes drafts, templates, saved and scheduled prints, print history and the saved log; settings stay. Sets NVS `unit/fmt`, restarts, formats LittleFS before mounting.
 - **Factory reset** (two confirms): erases all NVS (Wi-Fi, settings, identity key, owner code) and formats storage. The unit starts setup again and appears in admin as a new device (new key).
 
 **QR codes (v0.26).** `GET /api/qr.svg?t=<text up to 200 chars>` (home and online) returns an SVG made by `stqr`. The page uses `window.qrSrc(text)` (prefixes `window.BASE` online) and `window.showQr(url, title)` for a popup. The preview/demo use a placeholder.
@@ -255,6 +269,7 @@ Folders since 0.27.0-s4 (`SmartThermal/README.md`). Paths below are under `Smart
 | Online | Key, config (host fixed), task, relay session, welcome and knock slips, owner Turn off | `online/`, `core/B64.h` |
 | Updates (Pro) | Header check, sink, daily check, install, confirm/rollback; public key | `update/` |
 | Kiosk (feature, **not built**) | `/kiosk` party screen; Settings → Kiosk; `/api/kiosk` | `../feature-ignore/kiosk/` |
+| Templates and designer (feature, built) | `/t` on LittleFS; Style → Template; section 20 | `features/designer/` |
 | Parking fine (feature, built) | Style menu entry, form and drawing; `/api/theme` | `features/parking-fine/` |
 | Extract text | No recognition by design: words found by layout and copied as pixels | `web/page/WebUITemplate.h`, `web/page/WebUIImage.h` |
 | Emulator bench (feature, **not built**) | Serial keys for `tests/emulator` (`ST_EMULATOR` only) | `../feature-ignore/emulator-bench/` |
@@ -346,6 +361,7 @@ WebApi  ->  PrintQueue  ->  Printer  ->  EscPos  ->  Transport
 | GET/POST | `/api/items…` | Drafts, saved, scheduled (unchanged) |
 | GET/POST | `/api/clock` | POST home only |
 | GET/POST | `/api/theme?name=fine` | Parking-fine feature |
+| GET/POST | `/api/templates…` | Designer feature (section 20). Home and online |
 | GET/POST | `/api/kiosk`, GET `/kiosk` | Kiosk feature only (not built by default). POST home only |
 | GET/POST | `/api/online`, POST `/api/online/newlink`, `/api/online/newowner` | Home only. `host` is ignored (fixed). |
 | GET | `/log`, `/log.txt[?saved=1]` | Home only |
@@ -413,7 +429,7 @@ Serial menu (0.27.0-s4): `W` forget Wi-Fi, `A` reprint the welcome slip, `h` mem
 
 ## 14. Ideas (for the owner to prioritise)
 
-- **0.27 (approved):** templates, the Style-menu designer, stored fonts, kiosk decorations and MacBook dry run, Extract text tuning (open item 7).
+- **0.27 (approved):** speech palm cards, kiosk decorations and MacBook dry run, Extract text tuning (open item 7).
 - **Security:** an optional PIN for Settings on the home network.
 - **Integrations:** Home Assistant or a PC through the REST API.
 
@@ -436,6 +452,10 @@ Serial menu (0.27.0-s4): `W` forget Wi-Fi, `A` reprint the welcome slip, `h` mem
 | 0.24.1 | 22 Oct | Welcome-slip loop fixed; HOW TO USE rewritten |
 | 0.24.2–0.24.11 | 24–25 Oct | Image printing investigation (see `docs/AUDIT.md`) |
 | 0.25.0 | 25 Oct | Released: pure IRAM + pieces, honest memory figures, compressed images, 96 KB home photo parts; trial logging removed. Confirmed on paper 26 Oct. |
+| **0.27.0-s9** | 23 Dec | Test bench out; photo reopening online fixed. |
+| 0.27.0-s8 | 23 Dec | Designer zoom, photo styler, who sees a template, templates from other printers (section 20.1). Relay 0.28. |
+| 0.27.0-s7 | 23 Dec | Templates and the designer (section 20). |
+| 0.27.0-s6 | 26 Nov | "Try anyway" for photos the page guesses too long online (section 19). |
 | **0.27.0-s5** | 25 Nov | Test bench feature (section 19). |
 | **0.27.0-s4** | 25 Nov | Both units: test-only code culled, `src/` folders, features as folders (kiosk not built), PSA crypto and board package 4.x, photo dials down to Brightness, Chunk rows setting gone. Section 18. |
 | **0.27.0-s3** | 8 Nov | Pro stage 3: signed updates over Wi-Fi (rollback, home only), names on online prints, Show my name, More settings note online. |
@@ -470,7 +490,7 @@ Serial menu (0.27.0-s4): `W` forget Wi-Fi, `A` reprint the welcome slip, `h` mem
 2. **Print queue:** jobs wait in PSRAM through printer problems so nothing is lost; the owner can hold, cancel and reorder them.
 3. **Signed over-the-air updates:** the owner sees this as a major vulnerability, so updates are accepted only if signed with the owner's private key (kept on the owner's PC, never in the repo or on Cloudflare). The unit checks the signature and version before switching to the new firmware, falls back to the old one if the new one fails its start-up check, and accepts updates only from the home network (`/api/system/*`, which the relay already blocks). Hardware secure boot (eFuse) is not recommended: it is permanent and can brick the board.
 4. **Fonts:** 2–3 sans-serif fonts stored on the unit (candidates, all under the SIL Open Font License: Inter, Atkinson Hyperlegible Next, Barlow Condensed). The relay's CSP allows fonts from the printer (`default-src 'self'`); `data:` fonts are not allowed.
-5. **Template designer:** the owner asked for extra effort. Block-based inside the Style menu, never a free-form canvas (handover section 2, item 7), with a template library stored on the unit.
+5. **Template designer:** the owner asked for extra effort. Built in 0.27.0-s7 as a free-placement designer at the owner's request of 23 Dec (section 20); the earlier "block-based, never a free-form canvas" no longer applies.
 6. **The unit draws prints itself:** explained to the owner 8 Nov; decision pending.
 7. **Limits stay as they are** (drafts 10, saved 20, scheduled 8) at the owner's request.
 - **Pro extract (OCR):** approved. Text found in screenshots goes into the text box for editing, or into a template. Tesseract.js served from the unit's flash, home network only: the relay's CSP has no `'wasm-unsafe-eval'`, so the OCR engine can't run online without a relay change. Measured 8 Nov: wasm (gzipped) 1.06 MB + scripts ~0.07 MB + English `tessdata_fast` model (gzipped) 1.98 MB = **about 3.1 MB**. This replaces the earlier rejection of OCR (download size on the 4 MB board) and changes the rule against downloads only in that the OCR files come from the unit itself.
@@ -590,3 +610,85 @@ Serial menu (0.27.0-s4): `W` forget Wi-Fi, `A` reprint the welcome slip, `h` mem
 - **Tests:** compiles with no warnings on 4.0.0 (original 1,684,994 bytes, about 150 KB spare; Pro 1,712,440, about 250 KB spare) and 3.3.12; preview, `features_test.js` (bench runs P2 and the memory refusal in the preview; absent online and from the demo), all page suites; in the emulator (3.3.12 builds, both chips, serial-triggered runs in a scratch copy): the printer-task hook, memory hold (original: 98 KB in IRAM + pieces; Pro: PSRAM), flash route (98 KB written, read back) and results/CSV all work, each ending "printer not answering" as the emulator has no W5500. **The printing itself is untested until hardware.**
 - **Sheet updated:** every Bench row's How names its preset; P1 notes the 161.5 vs ~213 mm/s discrepancy in older notes; P3's tail wording corrected (the tail is (26 − 0.137 × length) + 4 mm, only 4 mm past ~190 mm; none under 23 mm — my first wording "at least 23 mm" was wrong); P14 and R1 marked not in the bench (skip).
 
+**First results (26 Nov, owner's two `bench.csv` files and log screenshots):**
+- **Original unit** (free 49 KB, largest block 45 KB during runs): ruled 30%, full width. 50 mm done in 1.1 s; 400 mm sent in 2.1 s (~105 KB/s), done in 3.1 s → **~180 mm/s** on its printer. First wait for the printer at ~84 mm (~48 KB taken in before it holds the unit back). Stop after 20 KB (3 runs): **1 of 3 left the printer not answering**, the next run also found it not answering; it answered again about a minute later. Confirms rule: never stop mid-job.
+- **Pro** (free 151 KB, largest 106 KB): 50 mm 1.7 s, 200 mm 2.8 s, 400 mm sent in 3.5 s (~63 KB/s), done in 4.6 s → **~113 mm/s** on its printer; first wait at ~100 mm (~58 KB), 1.2 s long. Stop after 20 KB (3 runs): the printer answered again every time. **Open question:** the run number went back to 1 three times (uptime 12, 96, 19 s) — the Pro started afresh 3 times during the session. Owner to say whether that was replugging/flashing; otherwise check `===== start:` lines in its log for CRASH.
+- **Original, online photo:** 201 mm (113 KB raw) printed; 401 mm (226 KB raw, 61 KB compressed) refused 4× "out of memory (29–31K free, iram 45K)" over ~15 s, the page showed "Waiting for printer memory, trying again (4)…", then accepted and printed fine (233 KB sent in 1.96 s). The retry works; the limit is free memory at that moment, not the printer. Owner pleased with the message.
+- **Discrepancies:** section 19's "~50–90 KB free" on the original: measured 49 KB at home during bench runs and 29–31 KB online while waiting. Older notes' 161.5 vs ~213 mm/s: this printer measured ~180 mm/s (from done times, includes the cut). The two units were on printers of different speed (model not yet stated).
+- **Conclusion for "too long":** any fix keeps whole jobs (wait for memory, or store then print); streaming with a stop is ruled out.
+- **Pro restarts:** the owner's own (replugging/flashing). Closed.
+- **910 mm test chart online on the original** (`T3-910mm.png`, 512 KB raw → **71 KB** compressed): refused at once by the page, "room for about 52 KB". The owner asked for an override to see what happens.
+- **Understanding, sharpened (not changed):** the online limit on the original is the **compressed** size against the memory free at that moment, never the length or raw KB. Photos compress about 3.5–7× (the 401 mm photo: 226 → 61 KB). The unit's own check (`allocRaster`: IRAM + pieces, keeping 16 KB free) is the safe one: it holds the whole photo or refuses. The page's early check (`photoRoom` × 1.2 + 2 KB, `photoRoom` taking 24 KB off for the relay request) is a cautious guess: the unit took 61 KB when the page's status said room for about 52 KB. Estimate for 71 KB: needs ~43 KB ordinary free during the upload (seen: 29–31 KB) — uncertain, hence the test.
+- **0.27.0-s6 (26 Nov): "Try anyway".** After that refusal the photo card shows a tick, "Try anyway (the printer decides; may wait a minute)"; one print only (cleared after). The page skips its guess; the unit decides; the existing retry runs (12 × 3 s), then "too long for the printer's memory right now". Over 150 KB compressed is still refused at once (`MAX_RASTERZ_BYTES`). Page only (`WebUIImage.h`); original 1,686,322 bytes on 4.0.0 (+1.3 KB), Pro 1,713,768 (the Pro sends photos its own way, no change). Test: `tests/try_anyway_test.js` (in `npm run pages`); all page suites pass.
+- **Next decision, after the owner's Try anyway result and T3 printed at home (6 parts: are the part breaks visible?):** (a) let the unit decide always and split online photos into parts that each fit (each part a whole job, so safe; seams as at home), or (b) store then print. If T3 at home shows no visible seams, (a) is the small, clean fix.
+
+---
+
+## 20. Templates and the designer (0.27.0-s7, 23 Dec)
+
+**Owner's request (23 Dec):** build the designer from the plan, plus a coupon and voucher template (shapes, borders, typography, themes, pictures and symbols, optional fields, tear-offs, drag and drop, layers, snapping, undo, reusable templates). The coupons are ordinary templates made with the designer: editable, deletable.
+
+**Decision changed:** the older rule "blocks only, never a free-form canvas" (section 2 item 7, section 16 item 5) is **withdrawn by this request**. The stack idea survives in two ways: anything added lands below what is already there, and a template can be set to grow in length, pushing later parts down.
+
+**Where:** `src/features/designer/`, a feature folder like the others (move it out and the unit has no templates).
+
+| File | What |
+|---|---|
+| `Designer.cpp` | Storage and routes. One file per template in LittleFS `/t`: a first line `{name,rev,t}` written by the unit, then the design as sent, streamed to flash (never held in memory) |
+| `DesignerPage.h` | Part of the main page (12 KB): "Template" in the Style menu, the pick list, the fill-in form, saving |
+| `web/engine.js` | Draws a design; used by the preview, the print and the designer, so they cannot differ. `clean()` treats every design as untrusted |
+| `web/starters.js` | The starters and the seven themes, as plain designs |
+| `web/editor.js` | The designer screen |
+| `web/symbols.json`, `web/fonts/` | 54 symbols (Fluent Emoji High Contrast, MIT; four our own) and six font files (OFL, cut down and renamed "ST …" as the licence asks). `web/LICENSES.txt` |
+| `web/build.js` | Packs all that into `DesignerFiles.h` (generated). **Run it after changing anything in `web/`**, then `make_pro.js`. A test fails if it was forgotten |
+
+**Loading:** the script (36 KB gzipped) and fonts (58 KB) are fetched from the unit only when a template is first used, then kept by the browser until the version changes. The page unpacks the script itself (`DecompressionStream`; iOS 16.4+, Chrome 80+) because the relay does not pass `Content-Encoding`. No relay change.
+
+**API (home and online; owner's choice of 8 Nov that visitors may edit templates):** GET `/api/templates`, GET `/api/templates/one?id=`, POST `/api/templates?name=&bytes=[&id=&rev=]` (multipart), POST `/api/templates/delete?id=`, POST `/api/templates/starter?key=&show=0|1` (`key=*` shows all), GET `/api/templates/file?n=`. Limits: 20 templates, 96 KB each, 64 KB of storage always left. An older revision cannot overwrite a newer one (409; the page offers to save as new).
+
+**How it behaves:**
+- Starters live in the page, not in storage. Deleting one only notes its name; "Bring back the starters" returns them all. Editing one saves your own version in its place.
+- A text can be marked "Ask for this when printing". The form then asks for it; left empty it prints a line to write on, or nothing. Kinds: one line, several lines, date (`+90` = 90 days from today), number (goes up by one after each print, per device).
+- Too much text: a growing template pushes the rest down; a fixed coupon shrinks that text to its space.
+- Pictures are shrunk to grey JPEGs (about 45 KB of text at most) inside the template and dithered at their final size and angle.
+- Coupons up to 72 mm wide; "Print sideways" allows up to 40 cm long.
+- Saved, drafts and scheduled prints keep the template's key and the words, not filled-in pictures; if the template was deleted they say so. A scheduled print keeps the finished drawing, so its dates are those of the day it was scheduled.
+- On the original unit a template goes as **one compressed job** when it fits `photoRoom` (a framed coupon has no white row to split at); otherwise in parts as before (`sendWhole` in `WebUIImage.h`).
+- The public demo leaves the Kinky coupon out.
+
+**General hook:** `window.STYLE_EXT` (`WebUITemplate.h`) lets a feature add a style with its own form, drafts and saved prints. The Parking fine still uses its older, direct hooks.
+
+**Sizes (4.0.0):** original 1,808,662 bytes of 1,835,008, **about 26 KB left**; Pro 1,835,472 of 1,966,080, about 127 KB left. The original unit is getting tight: moving the test bench to `feature-ignore/` when the limit tests are done gives about 28 KB back.
+
+**Tested:** `tests/designer_test.js` (53 checks: every starter, border, pattern and shape; mouse and finger; undo, layers, lock, tear-offs, fields, conflicts, hostile designs; home, online, Pro, demo); `tests/host/templates_test.sh` (19 checks: the real `Designer.cpp` against a stand-in file system); all earlier page suites; both units compile on 4.0.0. **Not tested:** real hardware, real phones, paper, board package 3.3.x, the emulator and the relay harness.
+
+**Owner checks after flashing:** pick each coupon and print two or three; the thin lines and small print are readable; edit one on the phone (drag, resize, turn, save); open the page on a second phone and see it there; print one online; restart the unit and check the templates are still there.
+
+**Left from the plan:** speech palm cards (several slips from one form), templates the Pro draws by itself with that day's date (stage 4's other half), kiosk decorations.
+
+### 20.1 Zoom, photo styler and sharing (0.27.0-s8, 23 Dec)
+
+**Owner's request (23 Dec):** zoom in the designer; photos where the symbols are, with a styler that suits the theme (his example: his own face cut out of a photo or screenshot); a list of templates in Settings with Private, Visible (default) and Public.
+
+**Photos as symbols** (`web/styler.js`, `window.DZ_STYLE.open()`): trace, oval, heart or whole; "Snap to the edge" moves the traced line to the strongest edge nearby; eight looks (`LOOKS` in `engine.js`), brightness, contrast, edge (none, black, white, sticker). Each theme names its look (`pic` in `starters.js`). **Rule: looks only turn the photo's own tones into black and white; no generated features, no automatic face finding.** A design keeps its photos once in `imgs` (12 at most, about 20 KB each) and uses them as symbol `p:<n>`; unused ones are dropped on saving. The owner's photos were used for testing only and are **not** in the repository.
+
+**Who sees a template** (Settings → Templates, home network only):
+
+| Setting | Home | Your online link | Other printers |
+|---|---|---|---|
+| Private | yes | no (list, open, edit and delete all answer as if deleted) | no |
+| Visible (default) | yes | yes | no |
+| Public | yes | yes | view, fill in, print, save a copy |
+
+- Kept in `/t/share.txt`, apart from the designs; enforced in `Designer.cpp`, not in the page. Starters offer Private and Visible only, as every printer already has them. "Clear storage" puts all back to Visible.
+- What is made from a Private template starts Private; a new number always starts Visible.
+- API: POST `/api/templates/share?id=|key=&s=0|1|2` (home only); GET `/api/templates/public[?id=]`; the list also gives `s` and `starters` at home.
+- **Limits to know:** "Private" means anyone on the home Wi-Fi can still see it. A Saved item or draft made from a Private template still shows its title online. A copy another printer has taken stays theirs after you make yours Private. Public includes the photos in the template.
+
+**From other printers:** relay 0.28 (`/_r/templates`, see `relay/CHANGELOG.md`) passes the question to the other printers that are online; nothing is stored at Cloudflare, so a template is only there while its printer is. At home the page asks through the printer's own online link, so online printing must be on. Until 0.28 is deployed the button says so.
+
+**Sizes (4.0.0):** original 1,825,414 of 1,835,008, **about 10 KB left**; Pro 1,852,200 of 1,966,080, about 111 KB left. The test bench went in 0.27.0-s9; the current sizes are at the top of this file.
+
+**Tested:** `tests/designer_test.js` (76 checks), `tests/host/templates_test.sh` (31), new `tests/shared_test.js` (20, against the real relay code under `wrangler dev --local`), the page suites; both units compile on 4.0.0. **Not tested:** hardware, paper, real phones, board package 3.3.x, the emulator.
+
+**Owner checks after flashing:** trace a face on the phone and print it in two or three looks; pinch to zoom; make a template Private and open the online link on mobile data (it must be gone); after relay 0.28, make one Public and find it from the second printer.

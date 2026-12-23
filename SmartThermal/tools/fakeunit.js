@@ -223,6 +223,31 @@ function createUnit(opt) {
           printerIp: '192.168.1.50', printerPort: 9100, hostname: opt.hostname || 'print', image: { gamma: 60, threshold: 128, brightness: 0, contrast: 0 } });
       }
       if (p === '/api/theme' || p === '/api/kiosk') return ok(200, {});
+      // Templates (designer feature, 0.27.0-s7), as Designer.cpp answers.
+      if (p.startsWith('/api/templates')) {
+        const T = st.tpl = st.tpl || { list: [], hidden: opt.demo ? ['coupon-kinky'] : [], share: {}, next: 1 }, id = +q.id || 0, sh = k => k in T.share ? T.share[k] : 1, at = T.list.findIndex(t => t.id === id && (!remote || sh(id)));
+        if (p === '/api/templates/file') { const f = (opt.files || {})[q.n]; if (!f) return ok(404, { error: 'no such file' });
+          return { status: 200, type: 'application/octet-stream', bytes: typeof f === 'string' ? Uint8Array.from(atob(f), c => c.charCodeAt(0)) : new Uint8Array(f) }; }
+        if (p === '/api/templates/one') return at < 0 ? ok(404, { error: 'that template was deleted' }) : ok(200, JSON.parse(T.list[at].data));
+        if (p === '/api/templates/delete') { if (at < 0) return ok(404, { error: 'that template was deleted' }); T.list.splice(at, 1); return ok(200, { ok: true }); }
+        if (p === '/api/templates/starter') { T.hidden = q.key === '*' ? [] : T.hidden.filter(k => k !== q.key).concat(q.show === '1' ? [] : [q.key]); return ok(200, { ok: true }); }
+        if (p === '/api/templates/share') { if (remote) return ok(403, { error: "Settings can only be changed on the printer's own network" }); T.share[id || q.key] = +q.s; return ok(200, { ok: true }); }
+        if (p === '/api/templates/public') return id ? (at < 0 || sh(id) !== 2 ? ok(404, { error: 'that template was deleted' }) : ok(200, JSON.parse(T.list[at].data))) : ok(200, { list: T.list.filter(t => sh(t.id) === 2).map(t => ({ id: t.id, name: t.name, rev: t.rev })) });
+        if (r.method === 'POST') {
+          const f = r.file || new Uint8Array(0);
+          if (!q.name) return ok(400, { error: 'the template needs a name' });
+          if (f.length !== +q.bytes) return ok(400, { error: 'the template arrived incomplete - try again' });
+          if (f.length > 96 * 1024) return ok(413, { error: 'this template is too big to store - use fewer or smaller pictures' });
+          if (id && at < 0) return ok(404, { error: 'that template was deleted' });
+          if (id && T.list[at].rev !== +q.rev) return ok(409, { error: 'changed on another device' });
+          if (!id && T.list.length >= 20) return ok(409, { error: '20 templates is the most the printer keeps - delete one first' });
+          const t = { id: id || T.next++, name: q.name, rev: id ? T.list[at].rev + 1 : 1, t: now(), data: new TextDecoder().decode(f) };
+          if (id) T.list[at] = t; else T.list.push(t);
+          return ok(200, { id: t.id, rev: t.rev });
+        }
+        const priv = Object.keys(T.share).filter(k => !+k && !T.share[k]);
+        return ok(200, { list: T.list.filter(t => !remote || sh(t.id)).map(t => Object.assign({ id: t.id, name: t.name, rev: t.rev, t: t.t }, remote ? {} : { s: sh(t.id) })), hidden: remote ? T.hidden.concat(priv) : T.hidden, starters: remote ? undefined : Object.fromEntries(priv.map(k => [k, 0])), max: 20, maxBytes: 96 * 1024, ver: opt.filesVer || '0' });
+      }
       // Test bench feature (0.27.0-s5): home only; each print takes ~2.5 s here.
       if (p.startsWith('/api/bench')) {
         if (remote) return ok(403, { error: 'local only' });

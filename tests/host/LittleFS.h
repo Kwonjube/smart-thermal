@@ -16,6 +16,10 @@ public:
   size_t print(const String& s) { f->write(s.c_str(), s.length()); return f->good() ? s.length() : 0; }
   size_t write(const uint8_t* b, size_t n) { f->write((const char*)b, n); return f->good() ? n : 0; }
   size_t read(uint8_t* b, size_t n) { f->read((char*)b, n); return (size_t)f->gcount(); }
+  String readStringUntil(char e) { std::string l; std::getline(*f, l, e); return String(l); }
+  size_t position() { return (size_t)f->tellg(); }
+  size_t size() { return (size_t)fs_::file_size(path); }
+  bool isDirectory() const { return dir; }
   bool seek(uint32_t o) { f->seekg(o); return f->good(); }
   String name() const { return String(fs_::path(path).filename().string()); }
   File openNextFile() { File r; if (!it) it = std::make_shared<fs_::directory_iterator>(path);
