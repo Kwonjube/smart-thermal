@@ -644,6 +644,7 @@ void WebApi::handlePrintRaster() {
   // tail=0: skip the white tail (templates are text-light; see
   // PrintQueue::tailRowsFor). Photos leave it on.
   const bool tail = _server.arg("tail") != "0";
+  const uint16_t trim = constrain(_server.arg("trim").toInt(), 0L, 400L);   // "No gaps"
   uint32_t id;
   if (_rasterZ) {
     // Check the whole compressed image decodes to exactly width x rows
@@ -662,11 +663,11 @@ void WebApi::handlePrintRaster() {
       sendError(400, bad);
       return;
     }
-    id = _queue.submitRasterPieces(zp, width, rows, src, cut, zcov, tail, true);
+    id = _queue.submitRasterPieces(zp, width, rows, src, cut, zcov, tail, true, trim);
   } else {
     id = buf ? _queue.submitRasterOwned(buf, len, width, rows, src,
-                                        cut, cov, tail)
-             : _queue.submitRasterPieces(pieces, width, rows, src, cut, cov, tail);
+                                        cut, cov, tail, trim)
+             : _queue.submitRasterPieces(pieces, width, rows, src, cut, cov, tail, false, trim);
   }
   // Room was made for this photo: keep the link closed until it has
   // printed (10 min at most); loop() then lets it reconnect.
@@ -1137,13 +1138,14 @@ void WebApi::proUpFinish() {
   const JobSource src = requestSource(label, sizeof(label));
   const bool cut  = _server.arg("cut")  != "0";
   const bool tail = _server.arg("tail") != "0";
+  const uint16_t trim = constrain(_server.arg("trim").toInt(), 0L, 400L);   // "No gaps"
   uint8_t* buf = p.buf;                         // the queue owns it from here
   const size_t len = p.total;
   const uint16_t w = p.width, r = p.rows;
   const uint8_t cov = p.cov;
   _proUp[slot] = ProUp{};
   resetRasterUpload();
-  const uint32_t id = _queue.submitRasterOwned(buf, len, w, r, src, cut, cov, tail);
+  const uint32_t id = _queue.submitRasterOwned(buf, len, w, r, src, cut, cov, tail, trim);
   if (!id) { sendError(503, "waiting list full"); return; }
   Log.printf("[pro] image %u x %u (%u KB) from PSRAM as job #%lu\n",
              w, r, (unsigned)(len / 1024), (unsigned long)id);

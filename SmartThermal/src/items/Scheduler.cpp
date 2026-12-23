@@ -203,7 +203,7 @@ void Scheduler::step() {
     if (f) f.close();
     if (!got) { free(buf); finish(false, "stored slip unreadable"); return; }
     id = _queue->submitRasterOwned(buf, len, width, rows, src, cut,
-                                   (uint8_t)(e["c"] | 0), false);
+                                   (uint8_t)(e["c"] | 0), false, (uint16_t)(e["g"] | 0));
   } else if (e["d"].is<int>()) {
     // Today's date, the way the page writes it: "Sunday 18 October".
     char d[40]; const time_t now = time(nullptr); struct tm t; localtime_r(&now, &t);

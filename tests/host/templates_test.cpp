@@ -56,4 +56,8 @@ int main() {
   check(call("POST /api/templates/share", {{"id", "9"}, {"s", "2"}}) == 404 && call("POST /api/templates/share", {{"id", "1"}, {"s", "3"}}) == 400 && call("POST /api/templates/share", {{"key", "a,b"}, {"s", "0"}}) == 400 && call("POST /api/templates/share", {{"key", "coupon-iou"}, {"s", "2"}}) == 400, "nonsense is refused");
   call("POST /api/templates/share", {{"id", "1"}, {"s", "1"}}); call("POST /api/templates/share", {{"id", "1"}, {"s", "2"}}); call("POST /api/templates/share", {{"id", "1"}, {"s", "0"}}); check(call("GET /api/templates/public", {{"id", "1"}}) == 404, "changed back and forth: the last one counts");
   call("POST /api/templates/delete", {{"id", "3"}}); save({{"name", "New"}}, "{}"); check(has("\"id\":3") && call("GET /api/templates/public", {{"id", "3"}}) == 404, "a deleted Public template's number starts again as Visible");
+  call("GET /api/templates", {}); check(has("\"gap\":152"), "the gap above a print is 19 mm to begin with");
+  check(call("POST /api/templates/share", {{"gap", "120"}}) == 200 && call("GET /api/templates", {}) == 200 && has("\"gap\":120"), "and can be set for this printer");
+  check(call("POST /api/templates/share", {{"gap", "20"}}) == 400 && call("POST /api/templates/share", {{"gap", "999"}}) == 400 && call("POST /api/templates/share", {{"gap", "x"}}) == 400, "within 8 to 40 mm");
+  api.away = true; check(call("POST /api/templates/share", {{"gap", "160"}}) == 403, "online: refused"); api.away = false; call("GET /api/templates", {}); check(has("\"gap\":120"), "and unchanged");
   std::filesystem::remove_all(fake_root); std::cout << (fails ? "failed\n" : "all passed\n"); return fails; }

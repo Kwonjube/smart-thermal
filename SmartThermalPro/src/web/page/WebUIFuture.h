@@ -649,6 +649,7 @@ static const char WEB_UI_FUTURE[] PROGMEM = R"HTML(
     };
     if (band) { add(0, band.y0); seq.push({ d: 1, f: band.base <= 32 ? 1 : 0 }); add(band.y1, r.rows); }
     else add(0, r.rows);
+    if (r.trim && seq[0].r) seq[0].g = r.trim;          // "No gaps"
     const bin = new Uint8Array(bins.reduce((a, d) => a + d.length, 0));
     let o = 0; for (const d of bins) { bin.set(d, o); o += d.length; }
     return { width: r.width, seq, bin };

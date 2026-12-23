@@ -58,6 +58,7 @@ public:
   void feedLines(uint8_t lines);          // ESC d n
   void feedDots(uint8_t dots);            // ESC J n
   void cut(CutMode mode, uint8_t feedDots);  // GS V m n
+  void cutHere();                            // GS V 1: partial cut, no feed first
 
   // --- Raster graphics --------------------------------------------------
   // GS v 0 m xL xH yL yH <data>

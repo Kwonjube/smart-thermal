@@ -219,6 +219,7 @@ uint32_t PrintQueue::estimatePaperMs(const PrintJob* job) const {
 
   uint32_t rows = contentRows(job);
   if (job->cut) rows += CUT_TRAVEL_ROWS;
+  if (job->type == JobType::Raster && job->trimRows) rows += CUT_TRAVEL_ROWS;   // the extra cut's time
   // The white tail is motion without heat, like the cut travel.
   if (job->type == JobType::Raster && !job->noTail)
     rows += tailRowsFor(job->widthDots, job->rows);
@@ -726,7 +727,7 @@ uint32_t PrintQueue::submitText(const String& text, const JobSource& source,
 uint32_t PrintQueue::submitRasterOwned(uint8_t* data, size_t len,
                                        uint16_t widthDots, uint16_t rows,
                                        const JobSource& source, bool cut,
-                                       uint8_t coverage, bool tail) {
+                                       uint8_t coverage, bool tail, uint16_t trim) {
   const uint16_t rowBytes = (widthDots + 7) / 8;
   if (!data) return 0;
 
@@ -744,6 +745,7 @@ uint32_t PrintQueue::submitRasterOwned(uint8_t* data, size_t len,
   job->payloadLen = len;
   job->widthDots  = widthDots;
   job->rows       = rows;
+  job->trimRows   = trim;
   job->cut        = cut;
   job->coverage   = coverage > 100 ? 100 : coverage;
 
@@ -756,7 +758,7 @@ uint32_t PrintQueue::submitRasterPieces(const RasterPieces& pieces,
                                         uint16_t widthDots, uint16_t rows,
                                         const JobSource& source, bool cut,
                                         uint8_t coverage, bool tail,
-                                        bool packedZ) {
+                                        bool packedZ, uint16_t trim) {
   const uint16_t rowBytes = (widthDots + 7) / 8;
   const size_t   len      = pieces.total();
   auto drop = [&pieces]() {
@@ -778,6 +780,7 @@ uint32_t PrintQueue::submitRasterPieces(const RasterPieces& pieces,
   job->payloadLen = len;
   job->widthDots  = widthDots;
   job->rows       = rows;
+  job->trimRows   = trim;
   job->cut        = cut;
   job->coverage   = coverage > 100 ? 100 : coverage;
   job->noTail     = !tail;
@@ -1137,8 +1140,15 @@ bool PrintQueue::renderRaster(PrintJob* job, StoredJob& rec) {
 
   _printer->align(Align::Center);
 
-  for (uint16_t y = 0; y < job->rows; y += chunkRows) {
-    const uint16_t rows = min<uint16_t>(chunkRows, job->rows - y);
+  // "No gaps": one command ends exactly at the trim row, and the cut goes in
+  // the same unbroken stream, so the printer is never left waiting for data.
+  // Too close to the end, there is nothing worth trimming.
+  const uint16_t trim = job->trimRows && job->trimRows + 40 <= job->rows ? job->trimRows : 0;
+
+  uint16_t rows = 0;
+  for (uint16_t y = 0; y < job->rows; y += rows) {
+    if (trim && y == trim) _printer->trimHere();
+    rows = min<uint16_t>(chunkRows, (y < trim ? trim : job->rows) - y);
 
     if (job->packedZ) {
       if (!_printer->ok() || job->widthDots > _printer->printableDots() ||

@@ -505,7 +505,7 @@ static const char WEB_UI_IMAGE[] PROGMEM = R"HTML(
     const z = hsCompress(r.data), room = window.PRINTER.photoRoom || 0;
     if(z.length > 150 * 1024 || (room && z.length > room)) return 0;
     const url = '/api/print/rasterz?width=' + r.width + '&rows=' + r.rows + '&coverage=' + coverageOf(r.data)
-              + '&cut=' + (cut ? 1 : 0) + '&tail=0&z=' + z.length;
+              + '&cut=' + (cut ? 1 : 0) + '&tail=0&z=' + z.length + (cut && r.trim ? '&trim=' + r.trim : '');
     for(let a = 0; ; a++){
       const fd = new FormData();
       fd.append('data', new Blob([z], { type:'application/octet-stream' }), 'raster.bin');

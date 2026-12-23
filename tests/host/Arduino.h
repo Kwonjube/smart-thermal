@@ -31,6 +31,7 @@ public:
   String& operator=(const char* c) { s = c ? c : ""; return *this; }
   const char* c_str() const { return s.c_str(); }
   size_t length() const { return s.size(); }
+  long toInt() const { return strtol(s.c_str(), nullptr, 10); }
   bool isEmpty() const { return s.empty(); }
   bool concat(const char* c) { s += c; return true; }
   bool concat(const char* c, size_t n) { s.append(c, n); return true; }

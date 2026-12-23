@@ -56,7 +56,8 @@ public:
                              const JobSource& source,
                              bool cut = true,
                              uint8_t coverage = 0,
-                             bool tail = true);    // see tailRowsFor()
+                             bool tail = true,     // see tailRowsFor()
+                             uint16_t trim = 0);   // see PrintJob::trimRows
 
   // Takes ownership of an image held in pieces (see RasterPieces.h). Printed
   // as the same commands as one block. Returns 0 on rejection, in which case
@@ -65,7 +66,8 @@ public:
                               uint16_t widthDots, uint16_t rows,
                               const JobSource& source,
                               bool cut, uint8_t coverage, bool tail,
-                              bool packedZ = false);   // experiment, RasterZ.h
+                              bool packedZ = false,    // experiment, RasterZ.h
+                              uint16_t trim = 0);
 
   uint32_t submitRaw(const uint8_t* data, size_t len,
                      const JobSource& source);

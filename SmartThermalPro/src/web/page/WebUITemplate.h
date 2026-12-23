@@ -641,8 +641,9 @@ static const char WEB_UI_TEMPLATE[] PROGMEM = R"HTML(
   }
 
   // Sends a rendered slip in parts, each after the last has printed.
+  // r.trim: "No gaps", rows to print before the extra cut (0.27.0-s10).
   async function sendRaster(r, cut, btn){
-    const list = parts(r);
+    const list = parts(r), trim = i => !i && cut && r.trim ? r.trim : 0;
     if (btn) btn.disabled = true;
     // Pro (v0.27): each part is one job held whole by the unit; parts are
     // queued in order without waiting for the one before to print.
@@ -653,7 +654,7 @@ static const char WEB_UI_TEMPLATE[] PROGMEM = R"HTML(
           const d = list[i], rows = d.length / (r.width / 8), last = i === list.length - 1;
           let set = 0; for (const b of d) { let v = b; while (v) { set += v & 1; v >>= 1; } }
           id = await window.PRO.sendImage(d, r.width, rows, Math.round(set * 100 / (d.length * 8)),
-                                          last && cut, false, t => { if (/trying again/.test(t)) window.toast(t); });
+                                          last && cut, false, t => { if (/trying again/.test(t)) window.toast(t); }, trim(i));
         }
         window.toast('queued as job #' + id);
         window.confirmPrinted(id);
@@ -685,7 +686,7 @@ static const char WEB_UI_TEMPLATE[] PROGMEM = R"HTML(
         fd.append('data', new Blob([d], { type: 'application/octet-stream' }), 'raster.bin');
         const last = i === list.length - 1;
         const url = '/api/print/raster?width=' + r.width + '&rows=' + rows
-          + '&coverage=' + cov + '&tail=0&cut=' + (last && cut ? 1 : 0);
+          + '&coverage=' + cov + '&tail=0&cut=' + (last && cut ? 1 : 0) + (trim(i) ? '&trim=' + trim(i) : '');
         let res, split = false;
         for (let a = 0; ; a++) {          // memory frees as the printer works
           try { res = await window.api(url, { method: 'POST', body: fd }); break; }

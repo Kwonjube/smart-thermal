@@ -246,6 +246,11 @@ Printer& Printer::cut(bool full) {
   return *this;
 }
 
+Printer& Printer::trimHere() {
+  if (_profile.cutter && _autoCut) _esc.cutHere();
+  return *this;
+}
+
 Printer& Printer::cutIfEnabled() {
   if (_autoCut) cut(false);
   return *this;

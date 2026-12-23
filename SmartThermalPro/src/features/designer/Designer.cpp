@@ -20,6 +20,7 @@
 //   POST /api/templates/starter?key=&show=0|1     hide or show a starter; key=* shows all
 //   GET  /api/templates/file?n=        the designer's script and fonts
 //   POST /api/templates/share?id=|key=&s=0|1|2    who sees it; home network only
+//   POST /api/templates/share?gap=dots            this printer's gap, for "No gaps"
 //   GET  /api/templates/public[?id=]   the Public ones only (asked by the website,
 //                                      relay 0.28, for other printers)
 //
@@ -50,6 +51,7 @@ const uint32_t RESERVE       = 64 * 1024;    // always left free, as ItemStore d
 const char* const DIR_PATH   = "/t";
 const char* const HIDDEN     = "/t/hidden.txt";
 const char* const SHARE      = "/t/share.txt";
+const char* const GAP        = "/t/gap.txt";     // blank paper above a print, in dots
 const char* const TMP        = "/t/new.tmp";
 const char* const TMP2       = "/t/set.tmp";
 
@@ -112,6 +114,12 @@ bool setShare(const String& key, uint8_t s) {
   return writeAll(SHARE, all);
 }
 
+// Head to cutter, which differs between printer models: 19 mm unless set.
+uint16_t gapDots() {
+  const long g = readAll(GAP).toInt();
+  return g >= 64 && g <= 320 ? g : 152;
+}
+
 bool goodKey(const String& key) {
   if (!key.length() || key.length() > 24 || !(key[0] >= 'a' && key[0] <= 'z')) return false;
   for (size_t i = 0; i < key.length(); i++) { const char c = key[i]; if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false; }
@@ -169,6 +177,7 @@ private:
       o["t"]    = head["t"];
       if (!away) o["s"] = s;
     }
+    doc["gap"] = gapDots();
     JsonArray h = doc["hidden"].to<JsonArray>();
     const String hid = readHidden();
     for (int p = 1; p > 0 && p < (int)hid.length();) {
@@ -227,6 +236,14 @@ private:
     WebServer& web = api.server();
     const String v = web.arg("s"), key = web.arg("key");
     const uint32_t id = idArg(web);
+    const String gap = web.arg("gap");
+    if (gap.length()) {
+      const long g = gap.toInt();
+      if (g < 64 || g > 320) { api.sendError(400, "8 to 40 mm"); return; }
+      if (!writeAll(GAP, String((int)g))) { api.sendError(507, "could not save"); return; }
+      api.sendJson(200, "{\"ok\":true}");
+      return;
+    }
     if (v != "0" && v != "1" && v != "2") { api.sendError(400, "Private, Visible or Public"); return; }
     if (id) {
       File f = LittleFS.open(pathOf(id), "r");

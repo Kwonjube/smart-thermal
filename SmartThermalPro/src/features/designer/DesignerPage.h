@@ -21,6 +21,7 @@ static const char DESIGNER_PAGE[] PROGMEM = R"HTML(
   const isPic = v => /^data:image\//.test(v || '');
   const nums = () => { try { return JSON.parse(localStorage.getItem('dzNum') || '{}'); } catch (e) { return {}; } };
 
+  window.addEventListener('dzgap', () => refresh().catch(() => {}));
   async function refresh(){ info = await window.api('/api/templates', { cache: 'no-store' }); }
   function load(){
     return loading || (loading = (async () => {
@@ -136,7 +137,7 @@ static const char DESIGNER_PAGE[] PROGMEM = R"HTML(
   window.STYLE_EXT.design = {
     hint: () => doc ? 'Fill in what you like below, then print. Edit design opens the designer.' : loading ? 'Loading the templates\u2026' : 'No templates left. Tap New, or bring back the starters.',
     show(on){ if (!box) build(); box.style.display = on ? '' : 'none'; if (on && !shown) { shown = true; start().catch(e => { shown = false; toast(e.message, true); }); } if (!on) shown = false; },
-    render: () => doc && window.DZ ? window.DZ.print(doc, vals[cur], window.PRINTER.printableDots) : null,
+    render: () => { const r = doc && window.DZ ? window.DZ.print(doc, vals[cur], window.PRINTER.printableDots) : null; if (r && doc.nogap) r.trim = window.DZ.trimRow(r, info.gap || 152); return r; },
     ready: async () => { await start(); await draw(); },
     // Kept with a saved, drafted or scheduled print: which template, and the
     // words filled in. Filled-in pictures are too big to keep that way.
@@ -159,10 +160,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const at = document.getElementById('featureSettings'); if (!at || window.REMOTE) return;
   const d = document.createElement('details'); d.id = 'dzSet'; d.style.marginTop = '16px';
   d.innerHTML = '<summary>Templates</summary><div class="meta"><b>Private:</b> only on your home network. <b>Visible:</b> everyone who opens this printer. '
-    + '<b>Public:</b> also other printers, to view, print and copy, photos included, while this printer is online. Their changes never touch yours.</div><div id="dzSetList"></div>';
+    + '<b>Public:</b> also other printers, to view, print and copy, photos included, while this printer is online. Their changes never touch yours.</div><div id="dzSetList"></div><div class="row" style="margin-top:10px"><div><label for="dzGap">Blank paper above a print (mm)</label><input type="number" id="dzGap" min="8" max="40" step="0.5" inputmode="decimal"></div></div>'
+    + '<div class="meta">For "No gaps" in the designer. Print anything, measure from the top edge of the paper to the first ink, and enter it here.</div>';
   at.appendChild(d); const L = d.querySelector('#dzSetList');
   async function fill(){
-    const i = await window.api('/api/templates', { cache: 'no-store' }); L.textContent = '';
+    const i = await window.api('/api/templates', { cache: 'no-store' }), gp = d.querySelector('#dzGap'); L.textContent = ''; gp.value = i.gap / 8;
+    gp.onchange = async () => { try { await window.api('/api/templates/share?gap=' + Math.round(gp.value * 8), { method: 'POST' }); window.dispatchEvent(new Event('dzgap')); window.toast('saved \u2713'); } catch (e) { window.toast(e.message, true); } };
     const row = (name, q, v, own) => { const r = document.createElement('div'), n = document.createElement('span'), s = document.createElement('select'); r.style.cssText = 'display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)';
       n.style.cssText = 'flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis'; n.textContent = name; s.style.cssText = 'flex:0 0 auto;width:auto'; s.setAttribute('aria-label', 'Who sees ' + name);
       [['0', 'Private'], ['1', 'Visible'], ['2', 'Public']].forEach(o => { if (own || o[0] !== '2') s.add(new Option(o[1], o[0])); }); s.value = String(v);

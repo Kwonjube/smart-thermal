@@ -127,6 +127,7 @@ public:
   Printer& feed(uint8_t lines = 1);
   Printer& cut(bool full = false);
   Printer& cutIfEnabled();                      // honours autoCut setting
+  Printer& trimHere();                          // cut where the paper is, no feed (No gaps)
 
   // --- Paper -----------------------------------------------------------
   // Takes effect on the next begin(). Validated against the printhead, so

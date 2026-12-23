@@ -1,7 +1,12 @@
 # Smart Thermal — Handover
 
 **State on 23 Dec 2026:**
-- **0.27.0-s9 (23 Dec, evening), built and tested in the sandbox, with the owner to publish and flash (both units). Contains s6 to s8.**
+- **0.27.0-s10 (23 Dec, night), built and tested in the sandbox, with the owner to publish and flash (both units):** "No gaps" and direction on the paper. Section 20.2. **Not yet proven on paper: the extra cut uses `GS V 1`, a command never sent to these printers before.**
+- **Confirmed by the owner (23 Dec, 17:22):** s9 is flashed and "working as expected"; the Movie coupon is clear on paper (photo). It measured 19 mm of blank paper above it (ruler photo). s9 is published on GitHub (1c35d71), followed by the website chat's relay review (bb90baf).
+- **Relay 0.28 is live** (website chat's notes, 23 Dec: `check-live.mjs` 15 passed), so 0.26 and 0.27 are live too. The review added `SHARE_QUEUE = 2`: at most 2 template requests wait at one printer. It is in this repository from s10; **don't deploy an older copy.**
+- **From the website chat's notes (23 Dec):** `admin.justifiedsystems.com.au` is now the `site-admin` Worker (v1.0.3), which reaches the relay through a private service binding; the relay code stays in this repository. A demo release is one file: replace `lab/smart-thermal/demo/index.html` through GitHub or the desktop, **never "Upload to Lab"** (it would delete the project page and screenshot).
+- **Open, reported in those notes: "The printer restarting every 3 minutes (printalotl) belongs to the printer chat."** Not looked into: no log seen. The firmware restarts itself only on request (reset, clear storage, setup, an update), never on a timer. Ask the owner for `/log` (the `===== start:` lines give the reason).
+- **0.27.0-s9 (23 Dec, evening), flashed and published. Contains s6 to s8.**
   - **Test bench removed** (owner, 23 Dec: limit tests complete): moved to `feature-ignore/test-bench/`. Its core hooks (`runOnPrinterTask()`, `restMsFor()`, `restAfter()`) stay, unused, so it can come back.
   - **Fixed from s8:** through the website, reopening a photo already in a design ("Change look or outline", "Cut out or trace") was blocked by the relay's page rules (`connect-src 'self'` refuses `fetch()` of a `data:` address). It now loads as an image. **Rule: never `fetch()` a `data:` or `blob:` address in the page.** New `tests/csp_test.js` runs the designer under the relay's and the demo's real page rules.
   - **Sizes (4.0.0):** original 1,796,878 of 1,835,008, about 37 KB left.
@@ -452,6 +457,7 @@ Serial menu (0.27.0-s4): `W` forget Wi-Fi, `A` reprint the welcome slip, `h` mem
 | 0.24.1 | 22 Oct | Welcome-slip loop fixed; HOW TO USE rewritten |
 | 0.24.2–0.24.11 | 24–25 Oct | Image printing investigation (see `docs/AUDIT.md`) |
 | 0.25.0 | 25 Oct | Released: pure IRAM + pieces, honest memory figures, compressed images, 96 KB home photo parts; trial logging removed. Confirmed on paper 26 Oct. |
+| **0.27.0-s10** | 23 Dec | No gaps; coupons turned along the paper; reviewed relay 0.28 (section 20.2). |
 | **0.27.0-s9** | 23 Dec | Test bench out; photo reopening online fixed. |
 | 0.27.0-s8 | 23 Dec | Designer zoom, photo styler, who sees a template, templates from other printers (section 20.1). Relay 0.28. |
 | 0.27.0-s7 | 23 Dec | Templates and the designer (section 20). |
@@ -691,4 +697,22 @@ Serial menu (0.27.0-s4): `W` forget Wi-Fi, `A` reprint the welcome slip, `h` mem
 
 **Tested:** `tests/designer_test.js` (76 checks), `tests/host/templates_test.sh` (31), new `tests/shared_test.js` (20, against the real relay code under `wrangler dev --local`), the page suites; both units compile on 4.0.0. **Not tested:** hardware, paper, real phones, board package 3.3.x, the emulator.
 
-**Owner checks after flashing:** trace a face on the phone and print it in two or three looks; pinch to zoom; make a template Private and open the online link on mobile data (it must be gone); after relay 0.28, make one Public and find it from the second printer.
+### 20.2 No gaps, and direction on the paper (0.27.0-s10, 23 Dec)
+
+**Owner's request (23 Dec):** reduce the blank strip above coupons "by printing nothing, then cutting, then continue printing", as a tick called "No gaps" in the designer, with other prints unchanged; and turn a template to landscape or portrait.
+
+**Why there is a gap:** the cutter sits about 19 mm past the print head (measured on the owner's printer). Feeding blank paper and cutting would only leave another 19 mm. So the first ~17 mm of the coupon are printed, which carries its top edge just past the cutter; the blank strip is cut off there; the rest follows.
+
+**How:**
+- Design field `nogap` (off unless ticked). The page picks the row (`trimRow()` in `engine.js`: 1.5 to 3.5 mm above the top, the row with the least ink, because the paper stops there) and sends `&trim=<rows>` with the first part, only when Cut is on. Scheduled prints keep it as `"g"` on the first step.
+- `PrintJob::trimRows`; `renderRaster()` ends a raster command exactly at that row, sends `GS V 1` (partial cut, no feed) and carries on in the same stream, so the rule "never stop mid-job" holds. Ignored when Auto cut is off, or with fewer than 40 rows left to print.
+- The gap differs between printer models: Settings → Templates → "Blank paper above a print (mm)", 8 to 40, kept in `/t/gap.txt` ("Clear storage" puts it back to 19). API: POST `/api/templates/share?gap=<dots>`, home only; the list gives `gap`.
+- **If a printer misbehaves:** a cut through the coupon means the gap is set too large; a long blank feed at the cut means it treats `GS V 1` as feed-and-cut, so try `ESC m` or `ESC i` in `EscPos::cutHere()`. A faint line at the cut row is the paper restarting.
+
+**Direction on the paper** replaces "Print sideways": `side` with `fill` turns the drawing and scales it so its height fills the paper's width (up to 40 cm long). The design is never changed, so turning back gives exactly the same design. Older sideways designs have no `fill` and print as before. It turns the same layout; it does not rearrange it into a tall one.
+
+**Sizes (4.0.0):** original 1,799,634 of 1,835,008, about 35 KB left.
+
+**Tested:** new `tests/host/trim_test.sh` (25 checks: the firmware's own print code against a pretend printer reading the bytes), `designer_test.js`, `templates_test.sh`, the scheduler tests, all page suites, the relay suite. **Owner checks:** the Movie coupon with No gaps on each printer model: about 2 to 3 mm above it, a small offcut, no visible join; then one turned to Portrait.
+
+**Owner checks after flashing (s8):** trace a face on the phone and print it in two or three looks; pinch to zoom; make a template Private and open the online link on mobile data (it must be gone); after relay 0.28, make one Public and find it from the second printer.

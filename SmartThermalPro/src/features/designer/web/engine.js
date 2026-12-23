@@ -3,7 +3,7 @@
 //
 // A design is a small JSON document. Every length is in printer dots
 // (8 dots = 1 mm):
-//   { v, name, w, h, auto, side, shape, corner, cr, cut,
+//   { v, name, w, h, auto, side, fill, nogap, shape, corner, cr, cut,
 //     border:{ s, t, z, g, i, sym }, bg:{ p, z, d, sym, halo },
 //     th (its theme), imgs:[{ i, d, m, br, co, cut, ed }] (pictures used as symbols), els:[...] }
 // Elements are drawn first to last (later ones are in front):
@@ -64,7 +64,7 @@ window.DZ = (() => {
     d = d && typeof d === 'object' ? d : {};
     const b = d.border || {}, g = d.bg || {};
     const o = { v: 1, name: str(d.name, 40), w: num(d.w, 576, 80, 4000), h: num(d.h, 320, 80, 4000),
-      auto: d.auto ? 1 : 0, side: d.side ? 1 : 0, shape: pick(d.shape, SHAPES, 'rect'),
+      auto: d.auto ? 1 : 0, side: d.side ? 1 : 0, fill: d.fill ? 1 : 0, nogap: d.nogap ? 1 : 0, shape: pick(d.shape, SHAPES, 'rect'),
       corner: pick(d.corner, CORNERS, 'square'), cr: num(d.cr, 28, 4, 160), cut: d.cut ? 1 : 0, th: /^[a-z]{1,8}$/.test(d.th || '') ? d.th : '',
       imgs: (Array.isArray(d.imgs) ? d.imgs.slice(0, 12) : []).filter(q => q && isImg(q.d)).map(q => Object.assign({ i: num(q.i, 1, 1, 9999) | 0 }, pic(q))),
       border: { s: pick(b.s, BORDERS, 'none'), t: num(b.t, 4, 1, 24), z: num(b.z, 24, 6, 96), g: num(b.g, 10, 0, 96),
@@ -458,8 +458,14 @@ window.DZ = (() => {
   }
 
   // Turned and centred for the paper, as packed 1-bit rows.
+  // How much bigger or smaller than drawn it prints. Turned to fill the paper,
+  // its height becomes the paper's width, up to 40 cm long.
+  function scaleOf(d, vals, paper){ const across = d.side ? arrange(d, vals).h : d.w; return d.side && d.fill ? Math.min(paper / across, 3200 / d.w) : Math.min(1, paper / across); }
+  // "No gaps": the row to cut after, so 1.5 to 3.5 mm stays above the print.
+  // The paper stops there for a moment, so take the row with the least ink.
+  function trimRow(r, gap){ const rb = r.width / 8; let best = 0, least = 1e9; for (let y = gap - 28; y <= gap - 12; y++) { if (y < 8 || y + 40 > r.rows) continue; let n = Math.abs(y - gap + 16) / 100; for (const q of [y - 1, y]) for (let i = q * rb; i < (q + 1) * rb; i++) { let v = r.data[i]; while (v) { n += v & 1; v >>= 1; } } if (n < least) { least = n; best = y; } } return best; }
   function print(d, vals, paper){
-    const across = d.side ? arrange(d, vals).h : d.w, k = Math.min(1, paper / across), r = render(d, vals, k), s = r.canvas;
+    const k = scaleOf(d, vals, paper), r = render(d, vals, k), s = r.canvas;
     const w = d.side ? s.height : s.width, h = d.side ? s.width : s.height, c = document.createElement('canvas'); c.width = paper; c.height = h;
     const cx = c.getContext('2d', { willReadFrequently: true }), x0 = Math.floor((paper - w) / 2); cx.fillStyle = '#fff'; cx.fillRect(0, 0, paper, h); cx.imageSmoothingEnabled = false;
     if (d.side) { cx.translate(x0 + w, 0); cx.rotate(Math.PI / 2); cx.drawImage(s, 0, 0); } else cx.drawImage(s, x0, 0);
@@ -467,5 +473,5 @@ window.DZ = (() => {
     for (let y = 0; y < h; y++) for (let x = 0; x < paper; x++) { const o = (y * paper + x) * 4; if (0.299 * p[o] + 0.587 * p[o + 1] + 0.114 * p[o + 2] < 150) data[y * rb + (x >> 3)] |= 0x80 >> (x & 7); }
     return { canvas: c, rows: h, width: paper, data, whole: true };
   }
-  return { LOOKS, EDGES, art, ready, loadImg, packPic, picOf, use: d => { own = d.imgs || []; }, MM, FONTS, SYM, BORDERS, PATTERNS, SHAPES, CORNERS, NEW, clean, render, print, prepare, loadFont, arrange, bounds, inner, valueOf, dateIso, symbol };
+  return { LOOKS, EDGES, art, ready, loadImg, packPic, picOf, use: d => { own = d.imgs || []; }, MM, FONTS, SYM, BORDERS, PATTERNS, SHAPES, CORNERS, NEW, clean, render, print, scaleOf, trimRow, prepare, loadFont, arrange, bounds, inner, valueOf, dateIso, symbol };
 })();

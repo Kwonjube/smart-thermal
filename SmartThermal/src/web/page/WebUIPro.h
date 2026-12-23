@@ -124,10 +124,10 @@ static const char WEB_UI_PRO[] PROGMEM = R"HTML(
 
   // ---- One image, one job, sent in pieces (v0.27) ------------------------
   const PIECE = 96 * 1024;
-  async function sendImage(data, width, rows, coverage, cut, tail, say){
+  async function sendImage(data, width, rows, coverage, cut, tail, say, trim){
     const u = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => (b % 36).toString(36)).join('');
     const q = '&width=' + width + '&rows=' + rows + '&coverage=' + (coverage || 0)
-            + '&cut=' + (cut ? 1 : 0) + '&tail=' + (tail ? 1 : 0);
+            + '&cut=' + (cut ? 1 : 0) + '&tail=' + (tail ? 1 : 0) + (trim ? '&trim=' + trim : '');
     let restarts = 0;
     for (let off = 0; off < data.length; ) {
       const piece = data.subarray(off, Math.min(data.length, off + PIECE));
@@ -298,6 +298,8 @@ static const char WEB_UI_PRO[] PROGMEM = R"HTML(
   // ---- What's new (v0.27) --------------------------------------------------
   // Newest first. "pro" entries show only on a SmartThermal Pro.
   const CHANGES = [
+    { v: '0.27.0-s10', d: '23 Dec 2026', items: [
+      'Designer: tick No gaps to cut off the blank strip above a coupon. Direction turns a coupon along the paper and enlarges it to fill the width.' ] },
     { v: '0.27.0-s9', d: '23 Dec 2026', items: [
       'Settings: the Test bench is gone, now that the limit tests are done.' ] },
     { v: '0.27.0-s8', d: '23 Dec 2026', items: [

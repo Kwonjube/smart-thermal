@@ -69,6 +69,8 @@ void EscPos::cut(CutMode mode, uint8_t feed) {
   emit(GS, 'V', static_cast<uint8_t>(mode), feed);
 }
 
+void EscPos::cutHere() { emit(GS, 'V', 1); }
+
 // --- raster graphics ----------------------------------------------------
 void EscPos::rasterBitImage(RasterMode mode,
                             uint16_t widthBytes,

@@ -14,7 +14,7 @@
 #endif
 #endif
 #ifndef FIRMWARE_VERSION          // (the emulator update test builds other versions)
-#define FIRMWARE_VERSION "0.27.0-s9"
+#define FIRMWARE_VERSION "0.27.0-s10"
 #endif
 // Set by the compiler at build time. Never edit this by hand.
 #define FIRMWARE_DATE    __DATE__

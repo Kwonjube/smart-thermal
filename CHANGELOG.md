@@ -5,6 +5,19 @@ Newest first. Firmware and printer page; the relay has its own (`relay/CHANGELOG
 sketch `SmartThermalPro/`). The page's "What's new" link shows a short version of this
 (`SmartThermal/src/web/page/WebUIPro.h`, `CHANGES`); keep the two in step.
 
+## 0.27.0-s10 (23 Dec 2026) — No gaps, and coupons along the paper
+Both units. Needs a first check on paper: the extra cut uses a printer command not used before.
+- **No gaps** (a tick in the designer, off unless ticked, per template): the cutter sits about 19 mm
+  past the print head, so every print starts with that much blank paper. With No gaps the printer
+  prints until the top of the coupon has just passed the cutter, cuts off the blank strip, and
+  carries on. About 2 to 3 mm stays above the coupon. No other print changes. Also when scheduled.
+- **Settings → Templates → Blank paper above a print (mm):** 19 unless changed; it differs between
+  printer models.
+- **Direction on the paper** replaces "Print sideways": Landscape (across) or Portrait (turned, along
+  the paper), enlarged to fill the paper's width. The design itself is not changed, so it can be
+  turned back at any time.
+- Print relay 0.28 as reviewed by the website chat: at most 2 template requests wait at one printer.
+
 ## 0.27.0-s9 (23 Dec 2026) — Test bench out
 Both units. The limit tests are done: the Test bench moves to `feature-ignore/test-bench/` and is
 no longer on the unit, which frees about 28 KB of flash. Download any results you still want

@@ -4,6 +4,7 @@
 // repeat rule and a print sequence) plus the slip the phone drew when it
 // was scheduled (/k/p<id>.bin). The sequence is a list of steps:
 //   {"r":rows,"c":coverage}        the next rows of the stored slip
+//                                  ("g":rows = "No gaps", PrintJob::trimRows)
 //   {"d":1,"f":font}               today's date, printed by the printer
 //                                  itself so a repeating list is never
 //                                  stamped with the day it was scheduled

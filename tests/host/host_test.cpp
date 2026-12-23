@@ -36,7 +36,7 @@ int main() {
   items.begin(); sched.begin(items, q, js);
 
   // 1. Weekdays 07:00, slip of 60 + 181 rows with the date between
-  uint32_t a = add(R"({"rep":"days","days":62,"at":"07:00","cut":true,"seq":[{"r":60,"c":6},{"d":1,"f":1},{"r":181,"c":4}]})", 241);
+  uint32_t a = add(R"({"rep":"days","days":62,"at":"07:00","cut":true,"seq":[{"r":60,"c":6,"g":17},{"d":1,"f":1},{"r":181,"c":4}]})", 241);
   CHECK(fmt(meta(a)["next"].as<uint32_t>()) == "Mon 19 Oct 07:00", "first due %s", fmt(meta(a)["next"].as<uint32_t>()).c_str());
   tick(5); CHECK(q.subs.empty(), "nothing before it is due");
   fake_now = schedLocal(2026, 10, 19, 7, 0); q.reach = false; tick(5);
@@ -44,12 +44,12 @@ int main() {
   fake_now += 3 * 3600; q.reach = true; q.idle = 4000; tick(5);
   CHECK(q.subs.empty(), "printer back but another print just ended: still held");
   q.idle = 60000; tick(1);
-  CHECK(q.subs.size() == 1 && q.subs[0].raster && q.subs[0].rows == 60 && !q.subs[0].cut && !q.subs[0].tail && q.subs[0].first == 0xAA, "part 1: 60 rows, no cut, no tail");
+  CHECK(q.subs.size() == 1 && q.subs[0].raster && q.subs[0].rows == 60 && !q.subs[0].cut && !q.subs[0].tail && q.subs[0].first == 0xAA && q.subs[0].trim == 17, "part 1: 60 rows, no cut, no tail, its No gaps kept");
   tick(3); CHECK(q.subs.size() == 1, "waits for part 1 to print");
   finishAll(); tick(1);
   CHECK(q.subs.size() == 2 && !q.subs[1].raster && q.subs[1].text == "Monday 19 October" && q.subs[1].font == 1 && q.subs[1].align == 1, "date line by the printer: '%s'", (q.subs.size() > 1 ? q.subs[1].text.c_str() : "none"));
   finishAll(); tick(1);
-  CHECK(q.subs.size() == 3 && q.subs[2].rows == 181 && q.subs[2].cut && q.subs[2].first == 0x55, "part 2 from the right offset, cut at the end");
+  CHECK(q.subs.size() == 3 && q.subs[2].rows == 181 && q.subs[2].cut && !q.subs[2].trim && q.subs[2].first == 0x55, "part 2 from the right offset, cut at the end");
   finishAll(); tick(2);
   JsonDocument m = meta(a);
   CHECK(m["lastOk"] == true && fmt(m["next"].as<uint32_t>()) == "Tue 20 Oct 07:00", "printed late once, next %s", fmt(m["next"].as<uint32_t>()).c_str());

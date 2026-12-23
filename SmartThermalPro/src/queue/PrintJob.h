@@ -90,6 +90,11 @@ struct PrintJob {
   // Raster options
   uint16_t widthDots;
   uint16_t rows;
+  // "No gaps" (v0.27.0-s10), 0 = off. The cutter sits about 19 mm past the
+  // print head, so every print starts with that much blank paper. After this
+  // many rows the top of the picture has just passed the cutter: cut there,
+  // then carry on, and the blank strip is left behind.
+  uint16_t trimRows;
 
   // Percentage of black dots in the packed raster, 0-100. This is the one
   // number that decides how long the printer must rest afterwards: it

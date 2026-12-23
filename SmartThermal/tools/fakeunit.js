@@ -231,6 +231,7 @@ function createUnit(opt) {
         if (p === '/api/templates/one') return at < 0 ? ok(404, { error: 'that template was deleted' }) : ok(200, JSON.parse(T.list[at].data));
         if (p === '/api/templates/delete') { if (at < 0) return ok(404, { error: 'that template was deleted' }); T.list.splice(at, 1); return ok(200, { ok: true }); }
         if (p === '/api/templates/starter') { T.hidden = q.key === '*' ? [] : T.hidden.filter(k => k !== q.key).concat(q.show === '1' ? [] : [q.key]); return ok(200, { ok: true }); }
+        if (p === '/api/templates/share' && q.gap && !remote) { if (+q.gap < 64 || +q.gap > 320) return ok(400, { error: '8 to 40 mm' }); T.gap = +q.gap; return ok(200, { ok: true }); }
         if (p === '/api/templates/share') { if (remote) return ok(403, { error: "Settings can only be changed on the printer's own network" }); T.share[id || q.key] = +q.s; return ok(200, { ok: true }); }
         if (p === '/api/templates/public') return id ? (at < 0 || sh(id) !== 2 ? ok(404, { error: 'that template was deleted' }) : ok(200, JSON.parse(T.list[at].data))) : ok(200, { list: T.list.filter(t => sh(t.id) === 2).map(t => ({ id: t.id, name: t.name, rev: t.rev })) });
         if (r.method === 'POST') {
@@ -246,7 +247,7 @@ function createUnit(opt) {
           return ok(200, { id: t.id, rev: t.rev });
         }
         const priv = Object.keys(T.share).filter(k => !+k && !T.share[k]);
-        return ok(200, { list: T.list.filter(t => !remote || sh(t.id)).map(t => Object.assign({ id: t.id, name: t.name, rev: t.rev, t: t.t }, remote ? {} : { s: sh(t.id) })), hidden: remote ? T.hidden.concat(priv) : T.hidden, starters: remote ? undefined : Object.fromEntries(priv.map(k => [k, 0])), max: 20, maxBytes: 96 * 1024, ver: opt.filesVer || '0' });
+        return ok(200, { gap: T.gap || 152, list: T.list.filter(t => !remote || sh(t.id)).map(t => Object.assign({ id: t.id, name: t.name, rev: t.rev, t: t.t }, remote ? {} : { s: sh(t.id) })), hidden: remote ? T.hidden.concat(priv) : T.hidden, starters: remote ? undefined : Object.fromEntries(priv.map(k => [k, 0])), max: 20, maxBytes: 96 * 1024, ver: opt.filesVer || '0' });
       }
       // Test bench feature (0.27.0-s5): home only; each print takes ~2.5 s here.
       if (p.startsWith('/api/bench')) {
