@@ -16,7 +16,7 @@ async function printer(name, o){
   ws.onmessage = async e => { if (typeof e.data !== 'string' || e.data === 'pong') return; const m = JSON.parse(e.data);
     if (m.t === 'challenge') { const sig = b64(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k.privateKey, Buffer.from('smartthermal-relay-v1:' + m.n))); ws.send(JSON.stringify(Object.assign({ t: 'hello', v: 1, fw: '0.27.0', key: pub, sig, name, visible: true, secure: false }, o))); }
     else if (m.t === 'state') P.code = m.code;
-    else if (m.t === 'req') { P.asked.push(m.p); if (P.dead) return; const u = new URL(m.p, 'http://x'), r = P.old ? { status: 404, json: { error: 'Not found' } } : unit.handle({ method: m.m, path: u.pathname, query: Object.fromEntries(u.searchParams), headers: { 'x-via-relay': 'guest' } }), b = Buffer.from(JSON.stringify(r.json));
+    else if (m.t === 'req') { P.asked.push(m.p); if (P.dead) return; if (P.slow) await sleep(P.slow); const u = new URL(m.p, 'http://x'), r = P.old ? { status: 404, json: { error: 'Not found' } } : unit.handle({ method: m.m, path: u.pathname, query: Object.fromEntries(u.searchParams), headers: { 'x-via-relay': 'guest' } }), b = Buffer.from(JSON.stringify(r.json));
       ws.send(JSON.stringify({ t: 'res', id: m.id, s: r.status, ct: 'application/json' })); for (let i = 0; i < b.length; i += 2048) ws.send(b.subarray(i, i + 2048)); ws.send(JSON.stringify({ t: 'end', id: m.id })); } };
   await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; }); await sleep(500); return P; }
 const get = async (p, path) => { const r = await fetch(R + '/p/' + p.code + '/_r/templates' + (path || '')); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) {} return { s: r.status, j, t, cors: r.headers.get('access-control-allow-origin') }; };
@@ -37,6 +37,9 @@ const get = async (p, path) => { const r = await fetch(R + '/p/' + p.code + '/_r
   const n = B.asked.length, d = D.asked.length; for (let i = 0; i < 5; i++) await get(A); check(B.asked.length === n && D.asked.length === d && d === 1, 'printers are not asked again within the minute');
   check([A, B, C, D, E].every(p => p.asked.every(q => q.startsWith('/api/templates/public'))), 'a printer is only ever asked for its Public templates');
   B.unit.handle({ method: 'POST', path: '/api/templates/share', query: { id: String(pub), s: '0' }, headers: {} }); check((await get(A, '/' + B.id + '/' + pub)).s === 404, 'made Private: gone at once');
+  // Many template requests through A's link must not stop Garage's own visitors.
+  B.slow = 300; const flood = Array.from({ length: 20 }, () => get(A, '/' + B.id + '/' + pub)); await sleep(150); const own = await fetch(R + '/p/' + B.code + '/api/templates'); const fl = (await Promise.all(flood)).map(x => x.s); B.slow = 0;
+  check(own.status === 200 && fl.filter(s => s === 503).length === 18, 'a flood of template requests does not lock out a printer\u2019s own visitors');
   const G = await printer('Stuck'); await fetch(R + '/__test/approve'); await sleep(300); G.dead = true; const t0 = Date.now(); r = await get(A); check(r.s === 200 && Date.now() - t0 < 8000 && r.j.length >= 2, 'one stuck printer does not hold up the rest (' + (Date.now() - t0) + ' ms)');
   B.ws.close(); await sleep(500); r = await get(A, '/' + B.id + '/' + pub); check(r.s === 503 && !(await get(A)).t.includes('Car wash'), 'offline: not listed, and says so');
   const ev = await (await fetch(R + '/__test/events')).text(); check(!/Car wash|templates\/public.*404/.test(ev), 'no template names and no noise in the activity log');

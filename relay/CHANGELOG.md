@@ -5,7 +5,7 @@ Newest first. The relay is one file, `src/index.js`; deploy with `npx wrangler d
 ## Print relay 0.28: public templates between printers (firmware 0.27.0-s8)
 
 Owner's request (23 Dec 2026): a template marked Public on one printer can be viewed, printed
-and copied by others. **Not deployed yet; review first.** Printers work as before without it.
+and copied by others. **Reviewed 23 Dec 2026; ready to deploy.** Printers work as before without it.
 
 ### Change (src/index.js)
 - `GET /p/<code>/_r/templates`: `[{ref:"<printer id>/<n>", name, by}]` from the other approved,
@@ -15,6 +15,10 @@ and copied by others. **Not deployed yet; review first.** Printers work as befor
 - The relay asks a printer only for `/api/templates/public`, which the firmware answers with
   Public templates alone. A 404 (older firmware, or not public) is not logged.
 - `POST /api/templates/share` joins the paths refused before they reach a printer.
+- **Added in the website review (23 Dec 2026):** at most 2 template requests wait at one printer
+  (`SHARE_QUEUE`); more get 503. Without it, anyone with one printer's link could fill another
+  printer's queue, so its own visitors, even on an extra-secure printer, could not print. A list
+  not fetched because the printer was busy is asked for again next time, not remembered as empty.
 
 ### Why it is safe
 - Nothing is stored: names are kept in memory for a minute, designs not at all. Nothing new in
@@ -29,7 +33,7 @@ and copied by others. **Not deployed yet; review first.** Printers work as befor
 - The page treats a design as untrusted: `clean()` reduces it to known values.
 
 ### Test
-`tests/shared_test.js` (20 checks) against this code under `wrangler dev --local`: list, naming,
+`tests/shared_test.js` (21 checks) against this code under `wrangler dev --local`: list, naming,
 private/visible/waiting printers, forged references, extra-secure, caching, stuck and offline.
 
 ## Print relay 0.27: WebAssembly allowed on printer pages (for SmartThermal Pro OCR)

@@ -29,6 +29,7 @@ const SHARE_FRESH = 60_000;           // public templates: a printer is asked fo
 const SHARE_NONE = 10 * 60_000;       // ... and one that has none to give (older firmware), this often
 const SHARE_WAIT = 6_000;             // how long a visitor waits for slow printers' lists
 const SHARE_MAX = 128 * 1024;         // one template
+const SHARE_QUEUE = 2;                // template requests waiting at one printer, so they can't crowd out its own visitors
 const LOG_KEEP = 3000;                // activity log entries kept ...
 const LOG_DAYS = 30;                  // ... and for at most this long
 const SLOW_MS = 30_000;               // answers slower than this are logged
@@ -775,6 +776,7 @@ export class Relay extends DurableObject {
     return new Promise((resolve) => {
       const r = this.rtFor(p.id);
       if (!this.socketFor(p.id) || r.queue.filter((j) => j.kind === 'req').length >= MAX_QUEUE) return resolve(null);
+      if ([r.active, ...r.queue].filter((j) => j && j.quiet).length >= SHARE_QUEUE) return resolve(null);
       const job = {
         pid: p.id, kind: 'req', id: ++r.seq, m: 'GET', p: path, path: path.slice(0, 80), t0: Date.now(), ct: '', body: new ArrayBuffer(0),
         who: 'guest', ua: 'print-relay', quiet: true, countPrint: false,
@@ -806,7 +808,8 @@ export class Relay extends DurableObject {
         if (r && r.status === 200) {
           s.list = (JSON.parse(r.text).list || []).slice(0, 20)
             .filter((t) => t && Number.isInteger(t.id) && t.id > 0).map((t) => ({ id: t.id, name: clean(t.name, 40) || 'Template' }));
-        } else if (r && r.status === 404) s.keep = SHARE_NONE;
+        } else if (!r) s.keep = 0;                   // not asked (busy): ask again next time
+        else if (r.status === 404) s.keep = SHARE_NONE;
       } catch { s.list = []; }
       s.at = Date.now(); s.busy = null;
       return s.list;
